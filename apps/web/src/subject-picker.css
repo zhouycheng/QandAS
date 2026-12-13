@@ -1,0 +1,149 @@
+/* Keep the filters in place when the result count changes. */
+.modal:has(.subject-picker) { margin-block-start:max(5dvh,calc(50dvh - 277px)); }
+.subject-picker { font-size:14px; min-height:351px; }
+.scope-search, .scope-options, .scope-summary, .scope-summary button, .scope-subject {
+  display:flex;
+  align-items:center;
+}
+.scope-search {
+  gap:10px;
+  background:#f5f7fb;
+  border:1px solid transparent;
+  padding:0 5px 0 14px;
+  border-radius:11px;
+  color:#647796;
+}
+.scope-search:focus-within { background:white; border-color:#8eaff1; box-shadow:0 0 0 3px var(--soft); }
+.scope-search input {
+  flex:1;
+  min-width:0;
+  height:42px;
+  padding:0;
+  background:transparent;
+  border:0;
+  outline:none;
+  color:var(--ink);
+  font-size:16px;
+}
+.scope-search input::placeholder { color:#708099; font-size:14px; }
+.scope-search input::-webkit-search-cancel-button { display:none; }
+.scope-selectors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.directory-select { position:relative; min-width:0; }
+.directory-trigger, .directory-query, .directory-popup [role=option] {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  width:100%;
+  text-align:left;
+}
+.directory-trigger {
+  padding:0 13px;
+  min-height:44px;
+  border:1px solid #dce4f0;
+  border-radius:11px;
+  background:white;
+}
+.directory-trigger:disabled { background:#f8f9fc; opacity:1; color:#78869b; }
+.directory-trigger:enabled:hover { border-color:#aebfd9; }
+.directory-trigger[aria-expanded=true] { border-color:#8eaff1; box-shadow:0 0 0 3px var(--soft); }
+.directory-trigger svg { color:#647796; }
+.directory-trigger svg:last-child { margin-left:auto; transition:transform .16s; }
+.directory-trigger[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+.directory-trigger[aria-expanded=true] svg { color:var(--brand); }
+.directory-trigger span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.directory-popup {
+  position:absolute;
+  z-index:3;
+  top:calc(100% + 6px);
+  width:100%;
+  background:white;
+  border-radius:13px;
+  padding:7px;
+  border:1px solid #dde5f1;
+  box-shadow:0 12px 36px #1d396624,0 2px 6px #304a7310;
+}
+.directory-query { background:#f3f6fb; padding:0 11px; color:#5c7293; border-radius:8px; }
+.directory-query input { font-size:14px; height:37px; width:100%; min-width:0; padding:0; border:0; outline:none; color:var(--ink); background:transparent; }
+.directory-query:focus-within { box-shadow:inset 0 0 0 1px #a9c7fb; color:var(--brand); }
+.directory-popup [role=listbox] { max-height:min(234px,40dvh); overflow:auto; overscroll-behavior:contain; margin-top:6px; }
+.directory-popup [role=option] { cursor:pointer; padding:8px 11px; min-height:39px; border-radius:8px; overflow-wrap:anywhere; }
+.directory-popup [role=option] svg { margin-left:auto; }
+.directory-popup [role=option][data-active=true] { background:#f4f7fc; }
+.directory-popup [role=option]:hover { background:var(--soft); color:var(--brand); }
+.directory-popup [role=option][aria-selected=true] { color:#194fcb; background:#eaf2ff; font-weight:600; }
+.directory-popup p { padding:16px 8px; text-align:center; color:var(--muted); }
+.scope-options { flex-wrap:wrap; gap:4px 8px; padding:14px 0 18px; }
+.scope-options > span { color:#60708a; margin-right:8px; }
+.scope-options > button {
+  min-height:33px;
+  padding:4px 11px;
+  border-radius:8px;
+  color:#2f4262;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.scope-summary { justify-content:space-between; padding:14px 0 10px; }
+.scope-summary h3 { font-size:15px; }
+.scope-summary h3 span { color:var(--brand); margin-left:8px; font-variant-numeric:tabular-nums; }
+.scope-summary button { gap:5px; min-height:30px; color:var(--brand); font-size:13px; }
+.scope-summary button:disabled { color:var(--muted); opacity:.8; }
+.scope-results {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px 12px;
+  max-height:clamp(120px,90dvh - 312px,242px);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.scope-results button:focus-visible { outline-offset:-3px; }
+.scope-subject {
+  position:relative;
+  gap:10px;
+  text-align:left;
+  border:1px solid #e5ebf4;
+  border-radius:11px;
+  min-height:56px;
+  padding:9px 13px;
+}
+.scope-subject strong { font-weight:550; overflow-wrap:anywhere; }
+.scope-count, .scope-subject small { font-size:13px; color:var(--muted); white-space:nowrap; }
+.scope-count { margin-left:auto; }
+.scope-subject small { font-size:12px; color:#526b96; }
+.scope-book {
+  flex:none;
+  background:linear-gradient(110deg,#7faaff,#4479dc);
+  border-radius:3px 5px 5px 3px;
+  height:23px;
+  width:18px;
+  position:relative;
+  box-shadow:inset 3px 0 #234b984d, inset 4px 0 #ffffff45;
+}
+.scope-book::before, .scope-book::after { content:''; position:absolute; background:white; border-radius:2px; }
+.scope-book::before { width:7px; height:2px; top:6px; left:7px; }
+.scope-book::after { width:14px; height:2px; bottom:1px; right:1px; opacity:.8; }
+@media(hover:hover) {
+  .scope-options > button:hover,.scope-subject:hover { color:var(--brand); background:#f5f8ff; }
+  .scope-subject:hover { border-color:#c6d8fb; }
+}
+.scope-options > button[aria-pressed=true] { color:#174fcb; font-weight:600; background:#eaf1ff; }
+.scope-subject[aria-pressed=true] { background:#f0f5ff; color:#194fcb; border-color:#9cbbf9; }
+.scope-empty { display:grid; justify-items:center; gap:3px; padding:26px 0; }
+.scope-empty span { font-size:13px; color:var(--muted); }
+@media(max-width:650px) {
+  .modal:has(.subject-picker) { margin-block-start:max(5dvh,calc(50dvh - 360px)); }
+  .scope-selectors { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .subject-picker { min-height:408px; }
+  .directory-query input { font-size:16px; }
+  .directory-popup [role=listbox] { max-height:min(258px,40dvh); }
+  .directory-popup [role=option] { min-height:43px; }
+  .scope-options { gap:3px; padding:9px 0 12px; justify-content:space-between; }
+  .scope-options > span { display:none; }
+  .scope-options > button { padding:5px 8px; min-height:35px; }
+  .scope-results { grid-template-columns:minmax(0,1fr); max-height:clamp(110px,90dvh - 336px,386px); }
+  .scope-subject { min-height:50px; padding:9px 12px; gap:9px; }
+  .scope-summary { padding:10px 0 8px; }
+}
+
+@media(max-width:385px) {
+  .scope-options > button { font-size:13px; padding-inline:4px; }
+}

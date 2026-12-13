@@ -56,6 +56,12 @@ jobs:
           npm --prefix packages/content-format test
           pnpm --dir apps/admin test
           pnpm --dir apps/admin build
+      - name: Verify student web app
+        if: inputs.scope != 'backend'
+        run: |
+          pnpm --dir apps/web install --frozen-lockfile
+          pnpm --dir apps/web test
+          pnpm --dir apps/web build
       - name: Verify MCP
         run: |
           pnpm --dir apps/mcp install --frozen-lockfile

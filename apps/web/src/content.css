@@ -1,0 +1,30 @@
+.q-content { min-width: 0; line-height: 1.82; overflow-wrap: anywhere; white-space: pre-wrap; font-weight: 400; text-align: left; }
+.q-content :is(h1,h2,h3,h4,h5,h6) { font-size: 1.03em; margin: 1em 0 .25em; color: var(--ink); }
+.q-content p { margin: .55em 0; }
+.q-content > :first-child, .q-content li > :first-child { margin-top: 0; }
+.q-content > :last-child, .q-content li > :last-child { margin-bottom: 0; }
+.q-content blockquote { border-left: 3px solid #aec1e5; padding-left: 1em; margin-inline: 0; color: var(--muted); }
+.q-content :is(ol,ul) { margin-block: .5em; padding-left: 1.6em; }
+.q-content code { font: .91em/1.6 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; }
+.q-content :not(pre) > code { padding: .13em .35em; border-radius: 4px; background: #edf1f8; color: #304c80; }
+.q-code { position: relative; overflow: hidden; background: #f6f8fc; border: 1px solid var(--line); border-radius: 12px; margin: .9em 0; }
+.q-code > div { display:flex; align-items:center; justify-content:space-between; padding: 9px 16px; color: #52627f; background:#edf1f8; font-size: 13px; line-height: 1.4; text-transform: capitalize; }
+.q-code button { display:inline-flex; align-items:center; gap:5px; }
+.q-code button svg { width:14px; height:14px; }
+.q-code pre { margin: 0; padding: 14px 18px; overflow: auto; text-align: left; tab-size: 4; font-size: .97em; line-height:1.5; }
+.q-code .tok-keyword,.q-code .tok-boolean { color:#8145bc }
+.q-code .tok-number,.q-code .tok-function { color:#1555c7 }
+.q-code .tok-string { color:#11745c }
+.q-code .tok-comment { color:#647089 }
+.q-code .tok-builtin,.q-code .tok-property { color:#a94c16 }
+.q-code .tok-operator { color:#b02c60 }
+.q-image { position:relative; display:block; width:fit-content; max-width:100%; margin:12px 0; cursor:zoom-in; }
+.q-image svg { position:absolute; right:10px; bottom:10px; color:var(--ink); background:white; border-radius:4px; }
+.q-image img, .large-image { display:block; max-height:320px; max-width:100%; object-fit:contain; border-radius:8px; margin:auto; }
+.large-image { max-height:68dvh; }
+.q-table, .formula { display:block; overflow:auto; max-width:100%; }
+.formula:not(:has(.katex-display)) { display:inline; }
+.q-table table { border-collapse:collapse; }
+.q-table td,.q-table th { padding:5px 12px; border:1px solid #d9e1ec; }
+.q-table th { background:var(--soft); }
+.q-blank { display:inline-block; vertical-align:baseline; margin:0 .22em; line-height:1.55; border-bottom:1px solid currentColor; white-space:nowrap; }
