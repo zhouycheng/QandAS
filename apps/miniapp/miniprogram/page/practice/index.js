@@ -31,6 +31,8 @@ Page(withPageLifecycle({
     readingOpen: false,
     readingRatio: 0.65,
     flowScrollTop: 0,
+    // 简答题输入框的重建版本：切题时递增，强制原生 textarea 按新题的答案重建
+    answerInputVersion: 0,
     readingVersion: 0,
     readingDragging: false,
     readingSuspended: false,
@@ -709,6 +711,10 @@ Page(withPageLifecycle({
         this.flowPosition = 0
         patch.readingVersion = this.data.readingVersion + 1
         patch.readingDragging = false
+        // 输入时不把文本回写给页面数据，原生 textarea 的实际内容可能领先于 answerText；
+        // 稀疏补丁会因新旧值同为空而跳过回写，因此切题时递增版本，让输入框按新题重建
+        patch.answerInputVersion = this.data.answerInputVersion + 1
+        this.answerFocused = false
         patch.readingQuestionScrollTop = this.data.readingQuestionScrollTop === 0 ? 0.01 : 0
         this.readingQuestionPosition = 0
         patch.paneScroll = resetScroll(this.data.currentQuestion, patch.currentQuestion, this.data.paneScroll, this.panePositions || {})
