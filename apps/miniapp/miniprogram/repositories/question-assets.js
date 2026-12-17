@@ -54,7 +54,7 @@ async function completeSnapshot(storage, snapshot) {
   const ids = [...new Set((snapshot.items || []).flatMap(item => {
     const q = item.question, m = q.material || {}, answer = grading.get(item.itemId) || q
     return (q.assetIds || []).concat(m.assetIds || [], inlineImageIds([m.passage], m.contentFormat),
-      inlineImageIds([q.stem, ...(q.options || []).map(option => option.content || option.text), answer.referenceAnswer, answer.explanation, ...(answer.scoringPoints || [])], q.contentFormat))
+      inlineImageIds([q.stem, ...(q.options || []).map(option => option.content || option.text), answer.referenceAnswer, answer.explanation, ...(answer.scoringPoints || [])], q.type === 'MARKDOWN' ? 'DOCUMENT' : q.contentFormat))
   }))]
   const paths = await load(storage, ids)
   const byId = new Map(ids.map((id, index) => [id, paths[index]]))

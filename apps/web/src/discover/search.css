@@ -122,6 +122,7 @@
 .find-pages button:disabled { opacity: .45; }
 .find-back { gap: 7px; color: var(--brand); font-size: 14px; min-height: 34px; }
 .find-preview { line-height: 1.7; padding: 12px 10px 12px 2px; margin-top: 8px; }
+.find-preview:has(.q-document) { padding-top: 0; }
 .find-preview > section + section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
 .find-preview h3 { font-size: 14px; font-weight: 600; margin: 0 0 7px; color: var(--muted); }
 .find-options { padding: 0; margin: 14px 0 0; list-style: none; }

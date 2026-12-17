@@ -53,18 +53,19 @@ vm.runInNewContext(fs.readFileSync(require.resolve('../miniprogram/utils/reading
 const drag = context.module.exports
 function gestures(subject) {
   const state = {}, calls = [], pending = []
-  const styles = {}, material = {}, body = {}
+  const styles = {}, tail = {}, body = {}
   let old, computed, time = 0
   const owner = {
     getState: () => state,
     selectComponent(selector) {
-      const target = selector === '.reading-panel' ? styles : selector === '.reading-material' ? material : body
+      const target = { '.reading-panel': styles, '.reading-tail': tail, '.reading-question': body }[selector]
+      assert(target, '调整卡片时不能改写原文滚动区的高度')
       return { setStyle: value => Object.assign(target, value), getComputedStyle: () => ({ transform: computed || styles.transform }) }
     },
     callMethod(name, value) { calls.push(name); if (owner.defer) pending.push(() => subject[name](value)); else subject[name](value) }
   }
   const api = {
-    owner, styles, material, body, calls,
+    owner, styles, tail, body, calls,
     computed(value) { computed = value },
     flush() { while (pending.length) pending.shift()() },
     sync() {
@@ -85,21 +86,29 @@ try {
   subject.data.readingLayout = true
   subject.data.readingGeometry = { height: 600, heading: 48 }
   const handle = gestures(subject)
-  assert.equal(handle.material.height, '600px', '收起后原文占满内容区')
+  assert.equal(handle.tail.height, 'var(--reading-preview-height)', '收起后文末让出预览卡实际高度')
   subject.openReading(); handle.sync()
   assert.equal(subject.data.readingRatio, .65)
   assert.equal(handle.body.height, '342px')
+  assert.equal(handle.tail.height, '390px', '文末能滚至展开的卡片上方')
+  assert.match(handle.tail.transition, /240ms/)
   assert.match(handle.styles.transition, /240ms/)
   handle.start(400); handle.move(392)
   assert.equal(handle.styles.transform, 'translate3d(0,210px,0)', '8px 内不拖动')
   const calls = handle.calls.length
   handle.move(300)
   assert.equal(handle.styles.transform, 'translate3d(0,110px,0)')
+  assert.equal(handle.tail.height, '490px', '拖动过程中只调整文末留白')
+  assert.equal(handle.tail.transition, 'none')
   assert.equal(handle.calls.length, calls, '移动帧只更新视图层')
   assert.equal(subject.canSwipe(), false)
   handle.end(300)
   assert.equal(subject.data.readingRatio, 490/600, '松手保留连续高度')
   handle.tap(); assert.equal(subject.data.readingRatio, 490/600, '拖动后的 tap 不重复切换')
+  handle.start(300); handle.end(301); handle.tap()
+  assert.equal(subject.data.readingRatio, .9, '把手轻触只放大一次，兼容微信未发出 tap 的情况')
+  subject.toggleReadingHeight(); handle.sync()
+  assert.equal(subject.data.readingRatio, 490/600, '还原用户刚才调整的高度')
   handle.start(300); handle.move(-1000); handle.end(-1000)
   assert.equal(subject.data.readingRatio, .9)
   handle.start(100); handle.move(1000); handle.end(1000)
@@ -127,19 +136,33 @@ try {
   subject.onReadingHandleEnd({ ratio: .35, version: stale })
   assert.equal(subject.data.readingRatio, ratio, '旧版本手势不能覆盖新状态')
   subject.data.keyboardVisible = true; handle.sync()
-  assert.equal(handle.material.height, '0px')
+  assert.equal(handle.tail.height, '600px')
   assert.equal(handle.body.height, '600px')
   subject.data.keyboardVisible = false; handle.sync()
   assert.equal(subject.data.readingRatio, ratio, '键盘收起后恢复高度')
   subject.closeReading(); handle.sync()
-  assert.equal(handle.material.height, '600px')
+  assert.equal(handle.tail.height, 'var(--reading-preview-height)')
   subject.openReading(); handle.sync()
   assert.equal(subject.data.readingRatio, ratio, '关闭后重开保留高度')
   for (const height of [24, 160, 300, 600, 900]) {
     subject.data.readingGeometry = { height, heading: 48 }; handle.sync()
-    assert(parseFloat(handle.material.height) >= 0)
+    assert(Math.abs(parseFloat(handle.tail.height) - height * ratio) < .001)
     assert(parseFloat(handle.body.height) >= 0)
   }
+
+  subject.followReadingScroll()
+  subject.panePositions = { material: 1380 }
+  subject.closeReading()
+  subject.onPaneScroll({ currentTarget: { dataset: { pane: 'material' } }, detail: { scrollTop: 1050 } })
+  subject.openReading()
+  subject.restoreReadingPosition()
+  assert.equal(subject.data.paneScroll.material, 1380, '收起导致的末段滚动上限变化不能覆盖原来的位置')
+  subject.closeReading()
+  subject.followReadingScroll()
+  subject.panePositions.material = 700
+  subject.openReading()
+  subject.restoreReadingPosition()
+  assert.equal(subject.data.paneScroll.material, 700, '收起后主动阅读保留新位置')
 
   const measured = page()
   measured.data.readingLayout = true
@@ -173,7 +196,9 @@ try {
   reading.goNext()
   assert.equal(reading.data.currentIndex, 1)
   assert.deepEqual(reading.hints, ['本篇还有 3 道小题未答'])
-  reading.openReading(); reading.toggleReadingHeight()
+  reading.openReading()
+  reading.onReadingHandleEnd({ ratio: .48, version: reading.data.readingVersion })
+  reading.toggleReadingHeight()
   reading.panePositions = { material: 180 }
   reading.goNext()
   assert.equal(reading.data.readingOpen, false, '新材料默认收起')
@@ -183,6 +208,8 @@ try {
   assert.equal(reading.hints.at(-1), '上一篇还有 1 道小题未答')
   assert.equal(reading.data.readingOpen, true, '跨篇返回恢复开合'); assert.equal(reading.data.readingRatio, .9)
   assert.equal(reading.data.paneScroll.material, 180)
+  reading.toggleReadingHeight()
+  assert.equal(reading.data.readingRatio, .48, '跨篇返回后仍能还原分屏')
   assert(reading.data.readingQuestionScrollTop < 1, '小题正文回到顶部')
   reading.closeReading()
   const before = reading.hints.length
@@ -210,6 +237,13 @@ try {
   assert.equal(reading.hints.length, before)
 
   const template = fs.readFileSync(require.resolve('../miniprogram/templates/practice-reading.wxml'), 'utf8')
+  const actions = fs.readFileSync(require.resolve('../miniprogram/templates/practice-actions.wxml'), 'utf8')
+  assert.deepEqual(Array.from(actions.matchAll(/<button\b[^>]*?\b(?:bind|catch)tap="([^"]+)"/g), match => match[1]),
+    ['goPrev', 'goNext'], '普通题和阅读小题共用的底栏只保留上一题与主操作')
+  const styles = fs.readFileSync(require.resolve('../miniprogram/page/practice/index.wxss'), 'utf8')
+  assert.match(template, /<scroll-view class="reading-material"[^>]*>\s*<view class="pra-material">[\s\S]*?<view class="reading-tail"[^>]*><\/view>\s*<\/scroll-view>/)
+  assert.match(styles, /\.reading-material\s*\{[^}]*height:\s*100%/)
+  assert.doesNotMatch(styles, /\.reading-material[^{]*\{[^}]*(max-height|mask-image)/, '微信会在滚动组件内部重复裁剪原文')
   assert(!/layoutRanks|practiceStemPercent|practice-content\.wxml/.test(template), '阅读结构独立于自定义分区与排序')
   assert.match(template, /practice-stem\.wxml/)
   assert.match(template, /practice-response\.wxml/)

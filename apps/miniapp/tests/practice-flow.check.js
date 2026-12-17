@@ -114,8 +114,12 @@ try {
   page.measurePanes()
   assert.equal(page.flowHeight, 250)
   assert.equal(page.flowStemOffset, 150)
-  page.keyboardVisible = true; page.answerFocused = true; page.focusedBlank = { top: 330, height: 36 }
-  page.revealFocusedBlank()
+  page.keyboardVisible = true
+  page.onAnswerFocus({ detail: {} })
+  page.measurePanes()
+  page.onAnswerFocus({ detail: { offsetTop: 80, height: 36 } })
+  assert.deepEqual(patches, [], '切换空位时等待测量，已可见的输入框不滚动题干')
+  page.onAnswerFocus({ detail: { offsetTop: 330, height: 36 } })
   assert.equal(page.data.flowScrollTop, 278, '键盘出现时将底部填空滚入视野')
   page.keyboardVisible = false; page.answerFocused = false; page.keyboardScrollRestore = { flow: 120 }
   page.measurePanes()

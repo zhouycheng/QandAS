@@ -1,0 +1,31 @@
+<view class="portal-theme reader">
+  <view class="reader-bar" data-no-swipe="true">
+    <button wx:if="{{hasOutline}}" class="reader-button reader-menu" catchtap="openOutline" aria-label="文档目录，当前章节{{currentTitle}}" hover-class="reader-pressed" hover-start-time="0" hover-stay-time="80">
+      <view class="reader-list" aria-hidden="true"></view><text>目录</text>
+      <text class="reader-title">{{currentTitle}}</text>
+    </button>
+    <text wx:else class="reader-empty">文档阅读</text>
+    <button class="reader-button {{sizeIndex === 0 ? 'reader-disabled' : ''}}" disabled="{{sizeIndex === 0}}" data-step="-1" catchtap="adjustSize" aria-label="减小字号" hover-class="reader-pressed" hover-start-time="0" hover-stay-time="80">A−</button>
+    <button class="reader-button {{sizeIndex === 4 ? 'reader-disabled' : ''}}" disabled="{{sizeIndex === 4}}" data-step="1" catchtap="adjustSize" aria-label="增大字号" hover-class="reader-pressed" hover-start-time="0" hover-stay-time="80">A＋</button>
+    <button wx:if="{{scrollable}}" class="reader-button reader-top" catchtap="goTop" aria-label="阅读位置 {{percent}}%，回到顶部" hover-class="reader-pressed" hover-start-time="0" hover-stay-time="80">{{percent}}% ↑</button>
+  </view>
+  <scroll-view scroll-y enhanced bounces="{{false}}" class="reader-scroll" scroll-top="{{top}}" bindscroll="onScroll" show-scrollbar="{{true}}">
+    <view class="reader-body" style="font-size:{{size}}px;" catch:contentready="scheduleLayout" catch:anchorjump="followLink">
+      <rich-content id="document-content" images text="{{text}}" format="DOCUMENT" />
+      <question-images paths="{{paths}}" />
+      <slot></slot>
+    </view>
+  </scroll-view>
+  <bottom-sheet title="文档目录" visible="{{open}}" scroll-top="{{sheetTop}}" bind:close="closeOutline" bind:bodyscroll="scrollOutline">
+    <view class="portal-theme reader-toc" data-no-swipe="true">
+      <view style="height:{{before}}px;"></view>
+      <view wx:for="{{rows}}" wx:key="index" data-index="{{item.index}}" catchtap="selectHeading" aria-role="button"
+        aria-label="{{item.level}}级标题，{{item.title}}{{active === item.index ? '，当前章节' : ''}}"
+        class="toc-row {{item.depth === 0 ? 'toc-root' : ''}} {{active === item.index ? 'toc-current' : ''}}"
+        style="padding-left:{{12 + 16 * item.depth}}px;" hover-class="reader-pressed" hover-start-time="0" hover-stay-time="80">
+        <view class="toc-dot"></view><text class="toc-label">{{item.title}}</text>
+      </view>
+      <view style="height:{{after}}px;"></view>
+    </view>
+  </bottom-sheet>
+</view>

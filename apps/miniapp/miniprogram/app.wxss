@@ -8,6 +8,8 @@ page {
   font-family: var(--font-family);
 }
 
+input, textarea, button { font-family: inherit; }
+
 view,
 text,
 scroll-view {

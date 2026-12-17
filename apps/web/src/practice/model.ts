@@ -38,10 +38,15 @@ export function hasAnswer(value: Answer | null) {
   return !!(value && (value.optionKeys?.length || value.value != null || value.text?.trim() || value.blanks?.some(s => s.trim())))
 }
 
+export function isComplete(item: Item) {
+  return item.question.type === 'MARKDOWN' ? item.outcome === 'READ' : hasAnswer(item.answer)
+}
+
 export function normalizeAnswer(item: Item, value: Answer | null): Answer | null {
   if (!value) return null
   const q = item.question
   switch (q.type) {
+    case 'MARKDOWN': return null
     case 'FILL_BLANK':
       return { blanks: Array.from({length: q.blankCount}, (_, i) => (value.blanks?.[i] ?? '').replaceAll('\0', '').slice(0, 500)) }
     case 'SHORT_ANSWER':
@@ -71,6 +76,11 @@ function grade(item: Item, rule: Grading): Outcome {
 }
 
 export function reveal(item: Item, grading: Grading, submitted = false): Item {
+  if (item.question.type === 'MARKDOWN') {
+    const read = item.outcome === 'READ'
+    return { ...item, revealed: true, answer: null, confirmed: read, selfAssessment: null,
+      outcome: read ? 'READ' : submitted ? 'UNANSWERED' : null }
+  }
   const { correctAnswer, correctValue, referenceAnswer, explanation, blanks, blankMatch, scoringPoints } = grading
   // 题干只带可公开的图片。答案独有的插图在揭晓后才进入视图。
   const hidden = inlineImageIds([referenceAnswer ?? '', explanation ?? '', ...(scoringPoints ?? [])], item.question.contentFormat)
@@ -95,7 +105,7 @@ export function initialState(snapshot: Snapshot, guest: boolean, options?: Pract
   const c = snapshot.configuration
   const mode = c.mode || (c.order === 'RANDOM' ? 'practice' : 'order')
   const items = snapshot.items.map(item => ({ ...item,
-    revealed: mode === 'view' || snapshot.status === 'SUBMITTED' ||
+    revealed: item.question.type === 'MARKDOWN' || mode === 'view' || snapshot.status === 'SUBMITTED' ||
       (item.confirmed && snapshot.feedback === 'IMMEDIATE' && item.question.type !== 'SHORT_ANSWER')
   }))
   const title = options?.title || snapshot.title || items[0]?.question.questionBankName || '题库练习'
@@ -104,7 +114,7 @@ export function initialState(snapshot: Snapshot, guest: boolean, options?: Pract
     guest, totalQuestions: items.length, items, feedback: snapshot.feedback,
     currentIndex: snapshot.currentIndex ?? 0, durationSeconds: snapshot.durationSeconds ?? 0,
     timeLimitSeconds: c.timeLimitSeconds, favoriteQuestionIds: snapshot.favoriteQuestionIds || [],
-    createdAt: snapshot.createdAt, answeredCount: items.filter(i => hasAnswer(i.answer)).length,
+    createdAt: snapshot.createdAt, answeredCount: items.filter(isComplete).length,
     status: snapshot.status ?? 'IN_PROGRESS', summary: null,
     finishing: false, paused: false, error: '',
     options: options ?? {
@@ -154,5 +164,5 @@ export function applyProgress(s: SessionState, p: Progress, rules: Map<string, G
       ? reveal(next, rules.get(item.itemId)!) : next
   })
   return { ...s, items, currentIndex: p.currentIndex, durationSeconds: p.durationSeconds,
-    answeredCount: items.filter(i => hasAnswer(i.answer)).length }
+    answeredCount: items.filter(isComplete).length }
 }

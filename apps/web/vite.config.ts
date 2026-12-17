@@ -28,8 +28,11 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
-    optimizeDeps: { include: ['@qanda/content-format'] },
-    build: { commonjsOptions: { include: [/node_modules/, /packages\/content-format\/dist/] } },
+    optimizeDeps: { include: ['@qanda/content-format', 'katex'] },
+    build: {
+      commonjsOptions: { include: [/node_modules/, /packages\/content-format\/dist/] },
+      rollupOptions: { output: { manualChunks: { 'content-format': ['@qanda/content-format'] } } },
+    },
     server: {
       port: 5173,
       strictPort: true,

@@ -1,5 +1,5 @@
 <view class="secondary-page secondary-page-fill">
-<page-header title="题目详情" />
+<page-header title="{{contentFormat === 'DOCUMENT' ? '文档阅读' : '题目详情'}}" subtitle="{{contentFormat === 'DOCUMENT' ? bankName : ''}}" />
 <view class="detail-page font-{{fontSize}}">
   <view wx:if="{{!ready}}" class="detail-loading">
     <text>加载中…</text>
@@ -10,6 +10,12 @@
       <text>{{emptyText}}</text>
     </view>
 
+    <document-reader wx:elif="{{contentFormat === 'DOCUMENT'}}" id="document-reader" text="{{stem}}" revision="{{revisionId || questionId}}" paths="{{imagePaths}}" font-size="{{fontSize}}" bookmark="{{documentBookmark}}">
+      <view class="document-detail-actions">
+        <button class="q-button {{isFavorite ? 'q-button--selected' : ''}}" bindtap="handleToggleFavorite" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">{{isFavorite ? '已收藏' : '收藏文档'}}</button>
+        <button class="q-button" bindtap="handleFeedback" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">内容纠错</button>
+      </view>
+    </document-reader>
     <scroll-view wx:else class="detail-area" scroll-y enhanced bounces show-scrollbar="{{false}}">
       <view class="detail-content">
         <view class="detail-head">

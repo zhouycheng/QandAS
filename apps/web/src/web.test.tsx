@@ -175,6 +175,66 @@ function mixedSnapshot():Snapshot {
     ],
   }
 }
+
+function readingQuiz(revisions: (string|null)[], currentIndex: number) {
+  const snapshot = mixedSnapshot()
+  snapshot.currentIndex = currentIndex
+  snapshot.feedback = 'AFTER_FINISH'
+  snapshot.items = revisions.map((revisionId,i) => ({
+    ...draft, position:i, itemId:String(i),
+    question:{...draft.question, id:'q'+i, stem:'问题 '+(i+1), material:revisionId ? {
+      id:'passage', revisionId, passage:'原文 '+revisionId, assetIds:[], contentFormat:'PLAIN_TEXT',
+    } : null},
+  }))
+  const state = initialState(snapshot,true)
+  saveTrial(state,true)
+  const session = new PracticeSession(state,new Map())
+  render(<Quiz session={session} prefs={getPreferences()} settings={vi.fn()} onExit={vi.fn()} onRecords={vi.fn()} practice={vi.fn()}/>)
+  return session
+}
+
+it('阅读题区分本篇小题与全卷题号，组内跳转保留材料和草稿，答题卡可跨组跳转', () => {
+  const session = readingQuiz([null,'a','a','a',null],1)
+  try {
+    const passage = screen.getByText('原文 a')
+    expect(screen.getByText('第 2–4 题共用')).toBeTruthy()
+    expect(screen.getByText('本篇第 1 小题')).toBeTruthy()
+    expect(screen.getByRole('button',{name:'上一题'})).toBeTruthy()
+    fireEvent.click(screen.getByText('两种'))
+    fireEvent.click(screen.getByRole('button',{name:'下一小题'}))
+    expect(screen.getByText('本篇第 2 小题')).toBeTruthy()
+    expect(screen.getByText('原文 a')).toBe(passage)
+    const nav = within(screen.getByRole('navigation',{name:'阅读材料的小题导航'}))
+    expect(nav.getByRole('button',{name:'第 2 小题，全卷第 3 题，未答'}).getAttribute('aria-current')).toBe('step')
+    fireEvent.click(nav.getByRole('button',{name:'第 1 小题，全卷第 2 题，已答'}))
+    expect(screen.getByText('问题 2')).toBeTruthy()
+    expect(screen.getByRole('radio',{name:/两种/}).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText('这是解析')).toBeNull()
+    fireEvent.click(screen.getByRole('button',{name:'答题卡'}))
+    const card = within(screen.getByRole('dialog'))
+    expect(card.getByText('阅读材料')).toBeTruthy()
+    fireEvent.click(card.getByRole('button',{name:/第 4 题，阅读材料，第 3 小题/}))
+    fireEvent.click(screen.getByRole('button',{name:'下一题'}))
+    expect(screen.getByText('问题 5')).toBeTruthy()
+    expect(screen.queryByText('原文 a')).toBeNull()
+  } finally { session.dispose() }
+})
+
+it('同一材料的不同修订各自编号，题号不连续时只跳到本次选中的小题', () => {
+  const session = readingQuiz(['a','b',null,'a'],0)
+  try {
+    expect(screen.getByText('本次共 2 小题')).toBeTruthy()
+    const nav = within(screen.getByRole('navigation',{name:'阅读材料 1的小题导航'}))
+    expect(nav.getAllByRole('button')).toHaveLength(2)
+    fireEvent.click(nav.getByRole('button',{name:/第 2 小题，全卷第 4 题/}))
+    expect(screen.getByText('问题 4')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'上一题'}))
+    fireEvent.click(screen.getByRole('button',{name:'上一题'}))
+    expect(screen.getByText('原文 b')).toBeTruthy()
+    expect(screen.getByText('本次选中 1 小题')).toBeTruthy()
+  } finally { session.dispose() }
+})
+
 it('同场客观错题与自评需复习的简答题用各自的重练范围', () => {
   const practice = vi.fn()
   const state = initialState(mixedSnapshot(),false)

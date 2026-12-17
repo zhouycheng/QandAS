@@ -74,6 +74,40 @@ it('选择科目切换目录，题库与章节使用各自的练习范围', asyn
   expect(props.onPractice).toHaveBeenCalledWith({ title: '分支结构', questionBankId: 'b', chapterIds: ['c'] })
 })
 
+it('搜索结果可直接预览 Markdown 文档，保留文中的空位示例', async () => {
+  const title = '# 语法 {{1}}'
+  request.mockImplementation(async path => {
+    if (path.startsWith('/search?')) return page([{ ...hit, questionType: 'MARKDOWN', title }])
+    if (path === '/questions/q') return { ...question, type:'MARKDOWN', stem:title + '\n\n## 小结', contentFormat:'MARKDOWN', options:[] }
+    if (path === '/question-banks/b/chapters') return [{ id:'c', name:'分支结构', questionCount:8 }]
+    return page([])
+  })
+  render(<Search {...props}/>)
+  search('语法')
+  fireEvent.click(await screen.findByRole('button', { name: /Markdown 文档/ }))
+  expect(await screen.findByRole('heading', { name: '语法 {{1}}' })).toBeTruthy()
+  expect(screen.queryByText(/隐藏/)).toBeNull()
+  const target = screen.getByRole('heading', { name: '小结' })
+  const preview = target.closest<HTMLElement>('.find-preview')!
+  const dialog = screen.getByRole('dialog')
+  const toolbar = screen.getByRole('button', { name: '文档目录' })
+  Object.defineProperty(toolbar.parentElement!, 'offsetHeight', { value: 46 })
+  target.getBoundingClientRect = () => new DOMRect(0, 630, 250, 36)
+  preview.getBoundingClientRect = () => new DOMRect(0, 120, 250, 300)
+  target.scrollIntoView = vi.fn()
+  fireEvent.click(toolbar)
+  fireEvent.click(screen.getByRole('button', { name: '小结' }))
+  expect(document.activeElement).toBe(target)
+  expect(preview.scrollTop).toBe(630 - 120 - 46 - 12)
+  expect(dialog.scrollTop).toBe(0)
+  expect(target.scrollIntoView).not.toHaveBeenCalled()
+  fireEvent.click(toolbar)
+  fireEvent(screen.getByRole('dialog', { name: '文档目录' }), new Event('cancel', { cancelable: true }))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  fireEvent.click(screen.getByRole('button', { name: '回到文档顶部' }))
+  expect(preview.scrollTop).toBe(0)
+})
+
 it('阅读小题仅预览材料与选项，重练按完整章节，返回仍保留原搜索状态', async () => {
   render(<Search {...props}/>)
   const input = search('内容')

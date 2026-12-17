@@ -60,6 +60,7 @@ function makeRuntime() {
     reLaunch(o) { calls.push(`reLaunch(${o && o.url})`) },
     switchTab(o) { calls.push(`switchTab(${o && o.url})`) },
     navigateBack() { calls.push('navigateBack') },
+    pageScrollTo(o) { calls.push(`pageScrollTo(${o.scrollTop})`) },
     showToast(o) { calls.push(`toast(${o && o.title})`) },
     showLoading(o) { calls.push(`showLoading(${o && o.title})`) },
     hideLoading() { calls.push('hideLoading') },

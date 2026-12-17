@@ -4,7 +4,7 @@ import { addPreset, defaultPreset, normalizePreset, samePreset, usePreferences, 
 import { preview, remainingTrials, type PracticeOptions, type ScopePreview } from './practice'
 import type { Bank, Scope } from './types'
 import { Modal } from './Modal'
-import { ConfigSelect } from './ConfigSelect'
+import { SelectMenu } from './SelectMenu'
 
 export interface Setup { scope: Scope; mode?: Partial<PracticeOptions>; banks?: Bank[] }
 const minutes = [0, 10, 20, 35, 45]
@@ -89,7 +89,7 @@ export function Configure({ setup, loggedIn, onClose, onLogin, onStart, busy, er
             onChange={e => setSelected(e.target.checked ? [...selected,b.id] : selected.filter(id => id !== b.id))}/>{b.name}<small>{b.activeQuestionCount} 题</small></label>)}
         </div>}
         <div className="config-presets">
-          <ConfigSelect label="练习预设" icon={Layers} value={match?.id ?? ''} choices={presetChoices} onChange={id => {
+          <SelectMenu label="练习预设" icon={Layers} value={match?.id ?? ''} choices={presetChoices} onChange={id => {
             const next = preferences.practicePresets.find(s => s.id === id)
             if (next) { change(next); setCustomTime(false) }
           }}/>
@@ -113,7 +113,7 @@ export function Configure({ setup, loggedIn, onClose, onLogin, onStart, busy, er
         {preset.mode !== 'view' && <div className="config-line"><label htmlFor="duration">答题时间</label>
           <div className="config-number">
             {isCustomTime && <><input aria-label="自定义分钟" type="number" min={1} max={1440} required value={preset.duration || ''} onChange={e => change({duration:Number(e.target.value)})}/>分</>}
-            <ConfigSelect id="duration" label="答题时间" icon={Clock3} choices={timeChoices}
+            <SelectMenu id="duration" label="答题时间" icon={Clock3} choices={timeChoices}
               value={isCustomTime ? 'custom' : String(preset.duration)} onChange={value => {
                 setCustomTime(value === 'custom')
                 change({duration:value === 'custom' ? 60 : Number(value)})

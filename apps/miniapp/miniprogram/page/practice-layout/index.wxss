@@ -36,7 +36,6 @@
 .layout-ratio-disabled { opacity: .35; }
 .layout-editor .pra-body { padding-right: 62px; }
 .layout-editor.pra-flow .pra-content { min-height: 0; }
-.layout-preview .pra-body { padding: 0 var(--space-lg); overflow: hidden; }
 .layout-preview .pra-content { gap: 12px; }
 .layout-preview.pra-fixed .pra-content { height: 100%; min-height: 0; }
 .layout-preview.pra-fixed .pra-pane-scroll { height: 100%; }

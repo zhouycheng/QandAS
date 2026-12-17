@@ -1,6 +1,6 @@
 import { inlineImageIds } from '@qanda/content-format'
 import { api } from '../api'
-import { Content } from '../Content'
+import { Content, DocumentContent } from '../Content'
 import { questionNames } from '../QuestionBody'
 import { fontPx, getPreferences } from '../account/preferences'
 import { Status, useResource } from '../useResource'
@@ -11,6 +11,7 @@ type ReadOnlyQuestion = Question & { passage?: string | null; subQuestions?: Que
 type Practice = (scope: Scope) => void
 
 function Prompt({ question: q }: { question: Question }) {
+  if (q.type === 'MARKDOWN') return <DocumentContent question={q}/>
   const options = q.type === 'TRUE_FALSE' ? [{ key: 'A', content: '正确' }, { key: 'B', content: '错误' }] : q.options
   const optionImages = inlineImageIds(options.map(o => o.content), q.contentFormat)
   const stemImages = inlineImageIds([q.stem], q.contentFormat)

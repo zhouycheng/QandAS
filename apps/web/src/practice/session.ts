@@ -1,5 +1,5 @@
 import { api, observeAuth } from '../api'
-import { applyProgress, evaluate, hasAnswer, normalizeAnswer, rate, reveal } from './model'
+import { applyProgress, evaluate, hasAnswer, isComplete, normalizeAnswer, rate, reveal } from './model'
 import type { Result } from './model'
 import { ensureOwner, owner, path, Sync } from './remote'
 import { saveTrial } from './trial'
@@ -133,8 +133,15 @@ export class PracticeSession implements Session {
   private replace(item: Item) {
     const items = this.state.items.slice()
     items[this.state.currentIndex] = item
-    this.patch({ items, answeredCount: items.filter(i => hasAnswer(i.answer)).length })
+    this.patch({ items, answeredCount: items.filter(isComplete).length })
     this.changed()
+  }
+
+  readDocument(itemId: string) {
+    if (!this.active() || document.hidden) return
+    const item = this.state.items[this.state.currentIndex]
+    if (item.itemId !== itemId || item.question.type !== 'MARKDOWN' || isComplete(item)) return
+    this.replace({ ...item, answer: null, confirmed: true, outcome: 'READ', selfAssessment: null })
   }
 
   answer(value: Answer | null) {

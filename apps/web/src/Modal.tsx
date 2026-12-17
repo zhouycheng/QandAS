@@ -13,7 +13,7 @@ export function Modal({ title, onClose, width = 480, children }: {
   }, [])
   return createPortal(
     <dialog ref={ref} className="modal" aria-label={title} style={{ width }}
-      onCancel={e => { e.preventDefault(); onClose?.() }}
+      onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose?.() }}
       onClick={e => { if (e.target === ref.current) onClose?.() }}>
       <div className="modal-shell">
         <header><h2>{title}</h2>{onClose && <button type="button" className="icon-btn" aria-label="关闭" onClick={onClose}><X /></button>}</header>

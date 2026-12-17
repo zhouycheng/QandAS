@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "usingComponents": {
+    "rich-content": "../rich-content/index",
+    "question-images": "../question-images/index",
+    "bottom-sheet": "../bottom-sheet/index"
+  }
+}

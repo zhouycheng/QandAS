@@ -1,3 +1,4 @@
+const { readMarker } = require('../models/markdown-document.js');
 const vault = require('../repositories/answer-vault.js');
 const { getDefaultPracticeRoute } = require('../repositories/preference-repository.js');
 const { routeQuery } = require('../utils/practice-presets.js');
@@ -7,9 +8,6 @@ const trials = require('../repositories/trial-practice.js');
 const { DEFAULT_TEST_DURATION_MINUTES, PracticeSession, getInitialPracticeViewData } = require('../models/practice-session.js');
 const { SESSION_STATUS, SYNC_STATUS } = require('../models/practice-session-state.js');
 const { normalizePracticeOptions } = require('../utils/preferences.js');
-function decodeOptionValue(value) {
-    return value ? decodeURIComponent(value) : '';
-}
 function createNullStorage() {
     return {
         get() {
@@ -45,18 +43,17 @@ class PracticeViewModel {
         const quiz = this.online.quiz(snapshot);
         await vault.hydrate(this.storage, snapshot, quiz.questions, (snapshot.localResult || snapshot.result) && options.review !== '1' ? quiz.questions.map((_, i) => i) : [snapshot.localState && snapshot.localState.currentIndex || snapshot.currentIndex || 0]);
         const restored = this.online.restored(snapshot);
-        this.session = new PracticeSession({ quiz, restored, mode: snapshot.configuration && snapshot.configuration.mode || (snapshot.feedback === 'AFTER_FINISH' ? 'test' : (this.routeOptions.mode || 'practice')), feedback: snapshot.feedback,
+        const foreignWriter = snapshot.status === 'IN_PROGRESS' && snapshot.writer && snapshot.writer.deviceId && snapshot.writer.deviceId !== this.online.deviceId();
+        this.readOnlyReview = !!(options.review === '1' || options.detached === '1' || foreignWriter || snapshot.finishIntent && !snapshot.localResult);
+        this.session = new PracticeSession({ quiz, restored, review: this.readOnlyReview, mode: snapshot.configuration && snapshot.configuration.mode || (snapshot.feedback === 'AFTER_FINISH' ? 'test' : (this.routeOptions.mode || 'practice')), feedback: snapshot.feedback,
             config: snapshot.route, isTimed: snapshot.configuration && snapshot.configuration.mode ? !!snapshot.configuration.timeLimitSeconds : snapshot.route.duration === '0' ? false : undefined, timeLimitSeconds: snapshot.configuration && snapshot.configuration.timeLimitSeconds, durationMinutes: snapshot.configuration && snapshot.configuration.timeLimitSeconds ? snapshot.configuration.timeLimitSeconds / 60 : Number(snapshot.route.duration) || DEFAULT_TEST_DURATION_MINUTES, preferences: this.repository.getPreferences(this.storage),
             favoriteQuestionIds: snapshot.favoriteQuestionIds || [] });
         this.session.reset();
         this.session.restore(restored);
         this.editingLocked = false;
-        const foreignWriter = snapshot.status === 'IN_PROGRESS' && snapshot.writer && snapshot.writer.deviceId && snapshot.writer.deviceId !== this.online.deviceId();
-        if (options.review === '1' || options.detached === '1' || foreignWriter || snapshot.finishIntent && !snapshot.localResult) {
-            this.readOnlyReview = true;
+        if (this.readOnlyReview) {
             this.detachedReview = options.detached === '1';
             this.session.state.isViewMode = true;
-            this.session.state.review = true;
             this.session.state.reviewPending = !snapshot.localResult && !snapshot.result && snapshot.feedback !== 'IMMEDIATE';
             this.session.state.awaitingResult = !this.detachedReview && !snapshot.localResult && !snapshot.result;
             this.session.state.isCompleted = false;
@@ -220,7 +217,15 @@ class PracticeViewModel {
         }) : () => { };
     }
     /** 固定快照恢复作答，题目修订与答案资料保持配套。 */
-    load(options) { const route = options || {}; const savedTrial = route.sessionId && trials.get(this.storage, route.sessionId); return savedTrial || !this.repository.getAuth(this.storage).loggedIn ? this.loadTrial(route) : this.loadOnline(route); }
+    load(options) {
+        const route = { ...options };
+        // 微信 onLoad 会保留 URL 中的 %2C，恢复练习传入的则是已解码的 ID 列表。
+        for (const key of ['bankIds', 'ids']) {
+            if (route[key]) route[key] = String(route[key]).replace(/%2C/gi, ',');
+        }
+        const savedTrial = route.sessionId && trials.get(this.storage, route.sessionId);
+        return savedTrial || !this.repository.getAuth(this.storage).loggedIn ? this.loadTrial(route) : this.loadOnline(route);
+    }
     async loadTrial(options) {
         this.online = null;
         this.trial = true;
@@ -468,6 +473,7 @@ class PracticeViewModel {
     }
     navigateLoadedQuestion(action) {
         const previous = this.session.state.currentIndex;
+        const answers = this.session.state.answers;
         try {
             this.persistSession(true);
             const result = action();
@@ -478,6 +484,10 @@ class PracticeViewModel {
             return this.withAnswers(() => { const shown = this.session.showQuestionAtIndex(this.session.state.currentIndex); shown.data = Object.assign({}, shown.data, this.contentUpdateData()); return shown; });
         }
         catch (error) {
+            if (this.session.state.answers !== answers) {
+                this.session.state.answers = answers;
+                this.session.state.unansweredCount = this.session.getUnansweredIndexes(answers).length;
+            }
             const result = this.session.showQuestionAtIndex(previous);
             return Object.assign({}, result, { command: { type: 'toast', title: error.message || '本机保存失败，请重试' } });
         }
@@ -543,6 +553,8 @@ class PracticeViewModel {
         if (!this.session) {
             return null;
         }
+        const question = this.session.state.questions[index];
+        if (this.session.state.isCompleted && question && question.isDocument) return this.createQuestionDetailCommand(question.id);
         return this.navigateQuestion(() => this.session.jumpToQuestion(index));
     }
     /**
@@ -592,6 +604,7 @@ class PracticeViewModel {
             const item = items.get(question.id);
             if (!item)
                 return state.answers[index] || null;
+            if (question.isDocument) return item.outcome === 'READ' ? readMarker(question.id) : null;
             if (!item.answer)
                 return null;
             return {

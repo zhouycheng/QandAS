@@ -1,2 +1,4 @@
 @import "../../styles/theme.wxss";
-.display { width: 100%; text-align: center; padding: .35em 0; white-space: nowrap; }
+.display, .inline-scroll { max-width: 100%; line-height: 0; white-space: nowrap; }
+.display { width: 100%; text-align: center; margin: .35em 0; }
+.inline-scroll { display: inline-block; }

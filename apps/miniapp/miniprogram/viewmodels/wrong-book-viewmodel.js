@@ -1,3 +1,5 @@
+const { wrongBookView, filters, sorts } = require('../models/wrong-book-presentation.js');
+const { documentExcerpt } = require('../models/markdown-document.js');
 const { preparePracticeRoute, routeQuery } = require('../repositories/practice-launch.js');
 const practiceRepository = require('../repositories/practice-repository.js');
 // 错题与收藏共用页面，列表、筛选及统计由服务端提供。
@@ -5,12 +7,7 @@ const TYPE_WRONG = 'wrong';
 const TYPE_FAVORITE = 'favorite';
 const PAGE_SIZE = 5;
 const CHIPS = {
-    wrong: [
-        { key: 'all', text: '客观错题' },
-        { key: 'subjective', text: '主观待复习' },
-        { key: 'repeat', text: '反复错' },
-        { key: 'recent', text: '近 7 天更新' }
-    ],
+    wrong: [...filters, { key: 'subjective', text: '主观复习' }],
     favorite: [
         { key: 'all', text: '全部' },
         { key: 'pending', text: '待练习' },
@@ -18,10 +15,7 @@ const CHIPS = {
     ]
 };
 const SORT_OPTIONS = {
-    wrong: [
-        { key: 'urgent', text: '最需复习' },
-        { key: 'recent', text: '最近更新' }
-    ],
+    wrong: sorts,
     favorite: [
         { key: 'recent', text: '最近保存' },
         { key: 'old', text: '最早收藏' }
@@ -68,13 +62,15 @@ function getInitialWrongBookViewData() {
         subjectFilter: 'all',
         subjectFilterText: '全部科目',
         subjectMenuOpen: false,
-        sortText: '最需复习',
+        sortText: '错次优先',
         // 状态筛选 chips
         chips: [],
         activeChip: 'all',
         // 列表
         items: [],
-        collectionLoading: false,
+        collectionLoading: true,
+        picking: false,
+        filteredCount: 0,
         collectionError: '',
         loadingMore: false,
         loadMoreError: '',
@@ -94,7 +90,10 @@ class WrongBookViewModel {
         const normalizedOptions = options || {};
         this.repository = normalizedOptions.repository || practiceRepository;
         this.storage = normalizedOptions.storage || createNullStorage();
+        this.selected = new Set();
+        this.tabFilters = {};
         this.state = {
+            bankFilter: '', picking: false,
             type: TYPE_WRONG,
             subjectFilter: 'all',
             sort: 'urgent',
@@ -104,15 +103,22 @@ class WrongBookViewModel {
             subjectMenuOpen: false
         };
     }
+    readPreferences() {
+        const preferences = this.repository.getPreferences && this.repository.getPreferences(this.storage);
+        this.state.readingSize = preferences && preferences.fontSize || 'normal';
+    }
     remoteOptions() {
         const filter = this.state.subjectFilter;
         return { kind: this.state.type === TYPE_FAVORITE ? 'FAVORITE' : 'WRONG', page: this.state.page,
-            chip: this.state.activeChip, sort: this.state.sort,
+            chip: this.state.activeChip, sort: this.state.activeChip === 'subjective' ? 'recent' : this.state.sort,
+            questionBankId: this.state.bankFilter || undefined,
             subjectId: filter !== 'all' ? filter : undefined };
     }
-    refreshRemote(options) {
+    refreshRemote(options, append = false) {
         const scope = this.remoteOptions();
-        return Promise.all(Array.from({ length: this.state.page }, (_, index) => this.repository.refreshRemote(this.storage, 'collection', Object.assign({}, scope, options, { page: index + 1 }))))
+        this.requested = true;
+        const pages = append ? [scope.page] : Array.from({ length: scope.page }, (_, index) => index + 1);
+        return Promise.all(pages.map(page => this.repository.refreshRemote(this.storage, 'collection', { ...scope, ...options, page })))
             .then(() => this.refresh({})).catch(() => this.refresh({}));
     }
     loadMore() {
@@ -121,68 +127,93 @@ class WrongBookViewModel {
         if (!view.hasMore && !view.loadMoreError || view.collectionLoading) return null;
         if (!view.loadMoreError) this.state.page++;
         this.loadingMore = true;
-        this.morePromise = this.refreshRemote().finally(() => { this.loadingMore = false; this.morePromise = null; }).then(() => this.refresh({}));
-        return this.morePromise;
+        const pending = this.refreshRemote({}, true).then(() => {
+            if (pending !== this.morePromise) return null;
+            this.loadingMore = false;
+            this.morePromise = null;
+            return this.refresh({});
+        });
+        this.morePromise = pending;
+        return pending;
+    }
+    resetRange(patch) {
+        this.morePromise = null;
+        this.loadingMore = false;
+        this.requested = false;
+        this.selected.clear();
+        return this.refresh({ page: 1, picking: false, ...patch });
     }
     reload() {
-        this.state.page = 1;
+        this.resetRange({});
         return this.refreshRemote({ force: true });
     }
     projectRemote() { return this.buildViewData(); }
     buildRemoteView() {
         const options = this.remoteOptions();
         const wrong = options.kind === 'WRONG';
-        const resource = this.repository.getRemoteCollection(this.storage, options);
         const resources = Array.from({ length: this.state.page }, (_, index) => this.repository.getRemoteCollection(this.storage, Object.assign({}, options, { page: index + 1 })));
         const summaryState = this.repository.getRemoteResourceState('collectionSummary', { kind: options.kind });
-        const page = resource.data || resources[0].data || { items: [], total: 0 };
+        const resource = resources[resources.length - 1];
+        const first = resources[0];
+        const page = first.data || resource.data || { items: [], total: 0 };
         const rows = Array.from(new Map(resources.flatMap(value => value.data && value.data.items || []).map(item => [item.questionId, item])).values());
         const summary = this.repository.getRemoteCollectionSummary(this.storage, options.kind) || { total: 0, facets: [] };
         const subjects = [{ id: 'all', name: '全部科目' }];
-        const distribution = new Map();
-        const subjective = wrong && options.chip === 'subjective';
-        const facets = subjective ? summary.subjectiveFacets || [] : summary.facets;
-        const filterFacets = summary.facets.concat(summary.subjectiveFacets || []);
+        const facets = summary.facets || [];
         const seenFilters = new Set();
-        filterFacets.forEach(facet => {
-            if (!seenFilters.has(facet.subjectId))
-                subjects.push({ id: facet.subjectId, name: facet.subjectName });
+        for (const facet of facets.concat(summary.subjectiveFacets || [])) {
+            if (!seenFilters.has(facet.subjectId)) subjects.push({ id: facet.subjectId, name: facet.subjectName });
             seenFilters.add(facet.subjectId);
-            if (facets.includes(facet))
-                distribution.set(facet.subjectId, { subjectName: facet.subjectName, count: ((distribution.get(facet.subjectId) || {}).count || 0) + facet.count });
-        });
-        const counts = { all: summary.total, subjective: summary.subjectiveCount, repeat: summary.repeatCount, recent: summary.recentCount, practiced: summary.practicedCount, pending: summary.pendingCount };
-        const judged = (summary.rightCount || 0) + (summary.wrongCount || 0);
-        const items = rows.map(item => ({ id: item.questionId, bankId: item.questionBankId, subjectId: item.subjectId,
-            subjectName: item.subjectName, bankName: item.questionBankName, title: `${item.subjectName} · ${item.questionBankName}`,
-            stem: item.stem, blankInputs: item.type === 'FILL_BLANK' ? [] : null, contentFormat: item.contentFormat || 'PLAIN_TEXT', typeText: ({ SINGLE_CHOICE: '单选题', MULTIPLE_CHOICE: '多选题', TRUE_FALSE: '判断题', FILL_BLANK: '填空题', SHORT_ANSWER: '简答题' })[item.type],
-            wrongCount: item.wrongCount || 0, rightCount: item.rightCount || 0, practiced: !!item.practiced, available: item.available,
-            updatedAt: Date.parse(item.lastPracticedAt || item.createdAt) || 0, dateText: formatMonthDay(Date.parse(item.lastPracticedAt || item.createdAt) || 0, item.lastPracticedAt ? '最近练习' : '收录于'),
-            badgeText: subjective ? '主观待复习 · 不计分' : wrong ? `错 ${item.wrongCount} 次` : item.practiced ? '已练习' : '待练习', badgeTone: wrong ? 'wrong' : item.practiced ? 'done' : 'todo' }));
-        const pageCount = Math.max(1, Math.ceil(page.total / PAGE_SIZE));
-        return Object.assign(getInitialWrongBookViewData(), {
-            type: this.state.type, title: wrong ? '错题本' : '收藏本', statTitle: wrong ? '错题统计' : '收藏统计',
-            statHint: wrong ? '客观错题与主观自评分开统计' : `已完成 ${summary.total ? Math.round((summary.practicedCount || 0) / summary.total * 100) : 0}%`,
-            stats: wrong ? [
-                { key: 'total', label: '客观错题', value: String(summary.total), unit: '道' },
-                { key: 'accuracy', label: '正确率', value: judged ? String(Math.round(summary.rightCount / judged * 100)) : '—', unit: judged ? '%' : '' },
-                { key: 'subjective', label: '主观待复习', value: String(summary.subjectiveCount || 0), unit: '道' }
-            ] : [
+        }
+        const types = { SINGLE_CHOICE: '单选题', MULTIPLE_CHOICE: '多选题', TRUE_FALSE: '判断题', FILL_BLANK: '填空题', SHORT_ANSWER: '简答题', MARKDOWN: 'Markdown 文档' };
+        const items = rows.map(item => ({
+            id: item.questionId, bankId: item.questionBankId, subjectId: item.subjectId,
+            subjectName: item.subjectName, bankName: item.questionBankName, available: item.available,
+            stem: item.type === 'MARKDOWN' ? documentExcerpt(item.stem) : item.stem,
+            blankInputs: item.type === 'FILL_BLANK' ? [] : null, typeText: types[item.type],
+            contentFormat: item.type === 'MARKDOWN' ? 'DOCUMENT' : item.contentFormat || 'PLAIN_TEXT',
+            wrongCount: item.wrongCount || 0, practiced: !!item.practiced,
+            dateText: formatMonthDay(Date.parse(item.lastPracticedAt || item.createdAt), item.lastPracticedAt ? '最近练习' : '收录于')
+        }));
+        const data = {
+            type: this.state.type, title: wrong ? '错题本' : '收藏本',
+            subjectFilters: subjects, subjectFilter: this.state.subjectFilter,
+            activeChip: this.state.activeChip, items, filteredCount: page.total,
+            totalCount: options.chip === 'subjective' ? summary.subjectiveCount || 0 : summary.total,
+            pageCount: Math.max(1, Math.ceil(page.total / PAGE_SIZE)), page: this.state.page,
+            manage: !wrong && this.state.manage,
+            collectionLoading: !items.length && (first.status === 'loading' || first.status === 'idle' && !this.requested),
+            collectionError: first.error || summaryState.error || '',
+            loadingMore: !!this.loadingMore, loadMoreError: this.state.page > 1 ? resource.error || '' : '',
+            hasMore: items.length < page.total
+        };
+        if (wrong) return Object.assign(data, wrongBookView(this.state, data, summary, options, this.selected));
+        const distribution = new Map();
+        for (const facet of facets) {
+            const count = (distribution.get(facet.subjectId) || {}).count || 0;
+            distribution.set(facet.subjectId, { subjectName: facet.subjectName, count: count + facet.count });
+        }
+        const counts = { all: summary.total, practiced: summary.practicedCount, pending: summary.pendingCount };
+        return Object.assign(data, {
+            statTitle: '收藏统计',
+            statHint: `已完成 ${summary.total ? Math.round((summary.practicedCount || 0) / summary.total * 100) : 0}%`,
+            stats: [
                 { key: 'total', label: '收藏题', value: String(summary.total), unit: '道' },
                 { key: 'practiced', label: '已练习', value: String(summary.practicedCount || 0), unit: '道' },
                 { key: 'pending', label: '待练习', value: String(summary.pendingCount || 0), unit: '道' }
             ],
             dist: Array.from(distribution.values()).map((item, i) => ({ name: item.subjectName, count: item.count,
-                percent: (subjective ? summary.subjectiveCount : summary.total) ? Math.round(item.count / (subjective ? summary.subjectiveCount : summary.total) * 100) : 0, tone: DIST_TONES[i % DIST_TONES.length] })),
-            hasDist: facets.length > 0, subjectFilters: subjects, subjectFilter: this.state.subjectFilter,
+                percent: summary.total ? Math.round(item.count / summary.total * 100) : 0, tone: DIST_TONES[i % DIST_TONES.length] })),
+            hasDist: facets.length > 0,
             subjectFilterText: this.getSubjectFilterText(subjects), subjectMenuOpen: this.state.subjectMenuOpen, sortText: this.getSortText(),
-            chips: CHIPS[this.state.type].map(chip => ({ key: chip.key, text: `${chip.text} ${counts[chip.key] || 0}` })),
-            activeChip: this.state.activeChip, items, totalCount: subjective ? summary.subjectiveCount || 0 : summary.total, filteredCount: page.total,
-            pageCount, page: this.state.page,
-            manage: !wrong && this.state.manage, footerText: `开始${subjective ? '主观复习' : wrong ? '错题' : '收藏'}练习 · ${page.total} 道`,
-            footerHint: subjective ? '自评掌握后移出；未自评保持原记录' : wrong ? '掌握的题目会随练习结果更新' : '做错的题会自动进入错题本',
-            emptyText: subjective ? '主动自评为待复习的主观题会显示在这里' : this.getEmptyText(wrong, summary.total), collectionLoading: !items.length && resource.status === 'loading', collectionError: (this.state.page === 1 ? resource.error : '') || summaryState.error,
-            loadingMore: !!this.loadingMore, loadMoreError: this.state.page > 1 ? resource.error || '' : '', hasMore: items.length < page.total
+            chips: CHIPS.favorite.map(chip => ({ key: chip.key, text: `${chip.text} ${counts[chip.key] || 0}` })),
+            items: items.map(item => ({
+                ...item, title: `${item.subjectName} · ${item.bankName}`,
+                badgeText: item.contentFormat === 'DOCUMENT' ? (item.practiced ? '已读' : '未读') : item.practiced ? '已练习' : '待练习',
+                badgeTone: item.practiced ? 'done' : 'todo'
+            })),
+            footerText: `开始收藏练习 · ${page.total} 道`,
+            footerHint: '做错的题会自动进入错题本', emptyText: this.getEmptyText(false, summary.total)
         });
     }
     static getInitialData() {
@@ -193,13 +224,14 @@ class WrongBookViewModel {
         const normalizedOptions = options || {};
         const rawType = normalizedOptions.type || normalizedOptions.tab;
         this.state.type = rawType === TYPE_FAVORITE ? TYPE_FAVORITE : TYPE_WRONG;
+        this.tabFilters = {};
         this.state.subjectFilter = 'all';
         this.state.activeChip = 'all';
         this.state.page = 1;
         this.state.manage = false;
         this.state.subjectMenuOpen = false;
         this.state.sort = this.state.type === TYPE_WRONG ? 'urgent' : 'recent';
-        return this.refresh({});
+        return this.resetRange({ bankFilter: '' });
     }
     refresh(patch) {
         this.state = Object.assign({}, this.state, patch || {});
@@ -230,25 +262,46 @@ class WrongBookViewModel {
         if (keys.indexOf(key) === -1 || key === this.state.activeChip) {
             return null;
         }
-        this.state.activeChip = key;
-        return this.refresh({ page: 1 });
+        const { activeChip, subjectFilter, bankFilter } = this.state;
+        if ((key === 'subjective') !== (activeChip === 'subjective')) {
+            this.tabFilters[activeChip === 'subjective' ? 'subjective' : 'all'] = { activeChip, subjectFilter, bankFilter };
+            return this.resetRange(this.tabFilters[key] || { activeChip: key, subjectFilter: 'all', bankFilter: '' });
+        }
+        return this.resetRange({ activeChip: key });
     }
     toggleSort() {
         const list = SORT_OPTIONS[this.state.type] || SORT_OPTIONS.wrong;
         const index = Math.max(list.findIndex((option) => option.key === this.state.sort), 0);
         const next = list[(index + 1) % list.length];
-        return this.refresh({ sort: next.key, page: 1 });
+        return this.resetRange({ sort: next.key });
     }
     toggleSubjectMenu() {
         return this.refresh({ subjectMenuOpen: !this.state.subjectMenuOpen });
     }
-    setSubject(subjectId) {
-        const nextSubject = subjectId || 'all';
-        return this.refresh({
-            subjectFilter: nextSubject,
-            subjectMenuOpen: false,
-            page: 1
-        });
+    setSubject(subjectId, bankId) {
+        return this.resetRange({ subjectFilter: subjectId || 'all', bankFilter: bankId || '', subjectMenuOpen: false });
+    }
+    clearFilters() {
+        return this.resetRange({ subjectFilter: 'all', bankFilter: '', activeChip: this.state.activeChip === 'subjective' ? 'subjective' : 'all' });
+    }
+    togglePicking() {
+        this.selected.clear();
+        return this.refresh({ picking: !this.state.picking });
+    }
+    clearPicks() {
+        this.selected.clear();
+        return this.refresh({});
+    }
+    toggleQuestion(id) {
+        if (!this.state.picking) return null;
+        const view = this.buildViewData();
+        const item = view.items.find(row => row.id === id);
+        if (!item || !item.available) return null;
+        if (view.pickedSubject && view.pickedSubject !== item.subjectId) return this.withToast('请选择同一科目的题目');
+        if (this.selected.has(id)) this.selected.delete(id);
+        else if (this.selected.size < 1000) this.selected.add(id);
+        else return this.withToast('一次最多选 1000 题');
+        return this.refresh({});
     }
     toggleManage() {
         if (this.state.type === TYPE_WRONG) return null;
@@ -277,19 +330,37 @@ class WrongBookViewModel {
         result.command = { type: 'toast', title };
         return result;
     }
-    /** 服务端按当前筛选范围完整选题。 */
-    createPracticeCommand() {
-        const isWrong = this.state.type === TYPE_WRONG;
+    // 同科目可跨题库。自由选题只提交勾选的 ID，整组练习由服务端在完整筛选范围取题。
+    createPracticeCommand({ id, subjectId } = {}) {
         const options = this.remoteOptions();
-        const summary = this.repository.getRemoteCollectionSummary(this.storage, options.kind);
-        const facets = (summary && (options.chip === 'subjective' ? summary.subjectiveFacets : summary.facets) || []).filter(item => (!options.subjectId || item.subjectId === options.subjectId) && (!options.questionBankId || item.questionBankId === options.questionBankId));
-        if (!facets.length || !this.buildViewData().filteredCount)
-            return { command: { type: 'toast', title: '当前没有可练习的题目' } };
-        if (facets.length !== 1)
-            return { command: { type: 'toast', title: '请先筛选同一题库的题目进行练习' } };
-        return preparePracticeRoute(this.storage, this.repository, { questionBankId: facets[0].questionBankId, selectionKind: options.kind, collectionChip: options.chip }).then(result => {
-            Object.assign(result.route, { subjectId: facets[0].subjectId, selectionKind: options.kind, collectionChip: options.chip });
-            return { command: { type: 'navigate', url: '/page/practice/index?' + routeQuery(result.route) } };
+        const view = this.buildViewData();
+        const toast = title => ({ command: { type: 'toast', title } });
+        let target, ids;
+        if (options.kind === 'FAVORITE') {
+            const summary = this.repository.getRemoteCollectionSummary(this.storage, options.kind);
+            const facets = (summary && summary.facets || []).filter(item => !options.subjectId || item.subjectId === options.subjectId);
+            if (facets.length > 1 && view.filteredCount) return toast('请先筛选同一题库的题目进行练习');
+            if (facets.length === 1) target = { id: facets[0].subjectId, bankIds: [facets[0].questionBankId] };
+        } else if (id || view.picking) {
+            const items = view.items.filter(item => item.available && (id ? item.id === id : item.selected));
+            if (!items.length) return toast(id ? '这道题暂不可练习' : '请先选择题目');
+            if (items.some(item => item.subjectId !== items[0].subjectId)) return toast('请选择同一科目的题目');
+            ids = items.map(item => item.id);
+            target = { id: items[0].subjectId, bankIds: [...new Set(items.map(item => item.bankId))] };
+        } else {
+            if (!subjectId && view.eligible.length > 1) return { command: { type: 'pickSubject' } };
+            target = subjectId ? view.eligible.find(item => item.id === subjectId) : view.eligible[0];
+        }
+        if (!target || !target.bankIds[0] || !view.filteredCount) return toast('当前没有可练习的题目');
+        if (target.bankIds.length > 100) return toast('题库较多，请先筛选题库');
+        const scope = { questionBankId: target.bankIds[0], selectionKind: options.kind, collectionChip: options.chip };
+        if (target.bankIds.length > 1) scope.questionBankIds = target.bankIds;
+        if (ids) scope.questionIds = ids;
+        return preparePracticeRoute(this.storage, this.repository, scope, ids ? { count: ids.length } : undefined).then(({ route }) => {
+            if (scope.questionBankIds) route.bankIds = target.bankIds.join(',');
+            if (ids && !route.selectionKey) route.ids = ids.join(',');
+            Object.assign(route, { subjectId: target.id, selectionKind: options.kind, collectionChip: options.chip });
+            return { command: { type: 'navigate', url: '/page/practice/index?' + routeQuery(route) } };
         });
     }
 }

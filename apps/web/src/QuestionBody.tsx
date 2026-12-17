@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { Check, CircleCheck, CircleX, Lightbulb, X } from 'lucide-react'
 import { inlineImageIds } from '@qanda/content-format'
-import { Content } from './Content'
+import { Content, DocumentContent } from './Content'
 import type { Answer, Item, Question } from './practice'
 
 export const questionNames: Record<Question['type'], string> = {
   SINGLE_CHOICE: '单选题', MULTIPLE_CHOICE: '多选题', TRUE_FALSE: '判断题',
-  SHORT_ANSWER: '简答题', FILL_BLANK: '填空题', READING: '阅读理解',
+  SHORT_ANSWER: '简答题', FILL_BLANK: '填空题', READING: '阅读理解', MARKDOWN: 'Markdown 文档',
 }
 
 function Analysis({ item, reading }: { item: Item; reading?: boolean }) {
@@ -34,6 +34,10 @@ type QuestionProps = {
 
 export function QuestionBody({ children, ...props }: QuestionProps & { children?: ReactNode }) {
   const { item, reading } = props
+  if (item.question.type === 'MARKDOWN') return <>
+    <DocumentContent key={item.itemId} question={item.question}/>
+    {children}
+  </>
   return <>
     <QuestionInputs key={item.itemId} {...props}/>
     {children}
@@ -52,9 +56,11 @@ function QuestionInputs({ item, onAnswer, reading, disabled }: QuestionProps) {
     (reading && revealed ? q.blanks?.[i]?.answers[0] : a?.blanks?.[i]) ?? '')
   const blank = (i: number) => <label>
     {slots.length > 1 && <small>{i + 1}</small>}
-    <input value={slots[i] || ''} autoComplete="off" readOnly={locked} maxLength={500} aria-label={'第 ' + (i+1) + ' 空'}
-      style={{width: Math.min(18, Math.max(5, Array.from(slots[i] || '').length + 2)) + 'em'}}
-      onChange={e => onAnswer({blanks:slots.map((s,j) => i === j ? e.target.value : s)})}/>
+    <span className="q-blank-field">
+      <span className="q-blank-measure" aria-hidden="true">{slots[i] || '\u00a0'}</span>
+      <input value={slots[i] || ''} autoComplete="off" readOnly={locked} maxLength={500} aria-label={'第 ' + (i+1) + ' 空'}
+        onChange={e => onAnswer({blanks:slots.map((s,j) => i === j ? e.target.value : s)})}/>
+    </span>
   </label>
   // Images referenced by an option or solution belong there, not in the stem.
   const inline = inlineImageIds([q.stem, ...options.map(o => o.content), q.referenceAnswer || '', q.explanation || '', ...(q.scoringPoints || [])], q.contentFormat)

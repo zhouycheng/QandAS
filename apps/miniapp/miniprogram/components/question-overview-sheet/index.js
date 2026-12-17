@@ -4,6 +4,7 @@ Component({
       type: Boolean,
       value: false
     },
+    documentCount: { type: Number, value: 0 },
     draftCount: { type: Number, value: 0 },
     items: {
       type: Array,

@@ -1,5 +1,9 @@
 :root {
-  font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  scrollbar-gutter: stable;
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-question: "Times New Roman", Times, "Liberation Serif", "Noto Serif", var(--font-ui);
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  font-family: var(--font-ui);
   --ink:#182642; --muted:#69778e; --brand:#285bc9; --line:#e4e9f1; --soft:#edf3ff;
   --green:#11866d; --red:#c43e44; --blue:#245fe0; --canvas:#f5f7fb;
   background:var(--canvas); color:var(--ink); font-size:15px; line-height:1.6;
@@ -20,7 +24,6 @@ h1,h2,h3,b,strong { font-weight:650; }
 h1 { font-size:26px; }
 h2 { font-size:20px; }
 h3 { font-size:16px; }
-select { border-radius:9px; border:1px solid #d8e0ed; background:#fff; padding:7px 10px; cursor:pointer; min-width:0; }
 .container { width:min(1160px, calc(100% - 96px)); margin-inline:auto; }
 .main { padding:32px 0 64px; }
 .btn, .icon-btn { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; gap:8px; border-radius:10px; font-size:14px; font-weight:550; transition:color .15s, background .15s, border-color .15s; }
@@ -63,6 +66,7 @@ select { border-radius:9px; border:1px solid #d8e0ed; background:#fff; padding:7
 .modal-shell > header { padding:20px 24px 14px 28px; position:sticky; top:0; background:white; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .modal-shell > header .icon-btn svg { width:21px; }
 .modal-content { padding:4px 28px 26px; }
+.news-body { --content-font: var(--font-ui); }
 .news-body h2 { margin:18px 0 8px; }
 @media(max-width:1100px) {
   .container { width:calc(100% - 56px); }

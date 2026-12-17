@@ -1,7 +1,7 @@
 export type Feedback = 'IMMEDIATE' | 'AFTER_FINISH'
 export type Mode = 'practice' | 'test' | 'view' | 'order'
 export type Assessment = 'CORRECT' | 'WRONG'
-export type Outcome = Assessment | 'SELF_RATED' | 'UNANSWERED'
+export type Outcome = Assessment | 'SELF_RATED' | 'UNANSWERED' | 'READ'
 export interface PracticeOptions {
   questionBankId: string
   questionBankIds?: string[]
@@ -44,7 +44,7 @@ export interface Question extends Grading {
   id: string
   revisionId: string
   revision: number
-  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'FILL_BLANK' | 'READING'
+  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'FILL_BLANK' | 'READING' | 'MARKDOWN'
   stem: string
   options: { key: string; content: string }[]
   blankCount: number
@@ -110,6 +110,7 @@ export interface SessionState extends PracticeRecord {
 export interface Session {
   getState(): SessionState
   subscribe(listener: () => void): () => void
+  readDocument(itemId: string): void
   answer(value: Answer | null): void
   confirm(): void
   mark(): void

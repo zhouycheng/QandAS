@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "predev": "npm --prefix ../../packages/content-format run build",
-    "dev": "vite",
+    "dev": "vite --force",
     "prebuild": "npm --prefix ../../packages/content-format run build",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

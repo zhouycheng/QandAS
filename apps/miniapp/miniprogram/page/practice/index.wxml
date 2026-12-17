@@ -13,15 +13,16 @@
   <view wx:if="{{loadError}}" class="pra-modal"><view class="pra-modal-panel"><text>{{loadError}}</text><button class="q-button  pra-btn" bindtap="returnBankDetail" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">返回题库</button></view></view>
   <view wx:if="{{awaitingResult}}" class="pra-save-status">练习记录已保存在本机，正在恢复</view>
   <block wx:if="{{!isCompleted && !loadingPractice && !loadError}}">
-    <view class="pra-body {{readingLayout ? 'pra-reading' : ''}}" bindtap="onQuestionTap" hover-class="none" bindtouchstart="onQuestionTouchStart" bindtouchmove="onQuestionTouchMove" bindtouchend="onQuestionTouchEnd" bindtouchcancel="ignoreSwipe" bind:textselection="onTextSelection" bind:contentready="scheduleMeasure">
-      <block wx:if="{{readingLayout}}">
+    <view class="pra-body {{currentQuestion.isDocument ? 'pra-document' : ''}} {{readingLayout ? 'pra-reading' : ''}}" bindtap="onQuestionTap" hover-class="none" bindtouchstart="onQuestionTouchStart" bindtouchmove="onQuestionTouchMove" bindtouchend="onQuestionTouchEnd" bindtouchcancel="ignoreSwipe" bind:textselection="onTextSelection" bind:contentready="scheduleMeasure">
+      <document-reader wx:if="{{currentQuestion.isDocument}}" id="document-reader" text="{{currentQuestion.stem}}" revision="{{currentQuestion.revisionId || currentQuestion.id}}" paths="{{currentQuestion.imagePaths}}" font-size="{{preferences.fontSize}}" bookmark="{{documentBookmark}}" />
+      <block wx:elif="{{readingLayout}}">
         <include src="../../templates/practice-reading.wxml" />
       </block>
       <block wx:elif="{{fixedLayout}}"><include src="../../templates/practice-content.wxml" /></block>
       <scroll-view wx:else class="pra-flow-scroll" scroll-y enhanced bounces="{{false}}" show-scrollbar="{{false}}" scroll-top="{{flowScrollTop}}" bindscroll="onFlowScroll"><include src="../../templates/practice-content.wxml" /></scroll-view>
     </view>
     <view class="pra-footer">
-      <view wx:if="{{!readingLayout && !fixedLayout && layoutRanks.tools === 3 && !keyboardVisible}}" class="pra-footer-tools"><include src="../../templates/practice-tools.wxml" /></view>
+      <view wx:if="{{(currentQuestion.isDocument || (!readingLayout && !fixedLayout && layoutRanks.tools === 3)) && !keyboardVisible}}" class="pra-footer-tools"><include src="../../templates/practice-tools.wxml" /></view>
       <view wx:if="{{canAssessCurrent}}" class="res-self-assessment">
         <text class="res-item-label">这道题掌握了吗？</text>
         <view class="res-assessment-actions">
@@ -52,11 +53,12 @@
     <view class="pra-modal" wx:if="{{showSubmitModal}}">
       <view class="pra-modal-mask" bindtap="closeSubmitModal"></view>
       <view class="pra-modal-panel">
-        <text class="pra-modal-title">确认交卷</text>
-        <text class="pra-modal-desc">未答 {{unansweredCount}} 题，待确认 {{pendingConfirmationCount}} 题。交卷将确认所有已保存的作答，未答客观题不得分。</text>
+        <text class="pra-modal-title">{{documentCount === total ? '结束阅读' : '确认交卷'}}</text>
+        <text class="pra-modal-desc" wx:if="{{documentCount === total}}">已读 {{total - unreadCount}} 篇，共 {{total}} 篇。结束后可在练习记录中回看。</text>
+        <text class="pra-modal-desc" wx:else>未答 {{unansweredCount - unreadCount}} 题，待确认 {{pendingConfirmationCount}} 题。<text wx:if="{{documentCount}}">未读 {{unreadCount}} 篇文档，文档不计分。</text>交卷将确认所有已保存的作答，未答客观题不得分。</text>
         <view class="pra-modal-actions">
-          <button class="q-button  pra-btn" bindtap="closeSubmitModal" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">继续答题</button>
-          <button class="q-button q-button--primary pra-btn primary" bindtap="forceSubmit" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">确认交卷</button>
+          <button class="q-button  pra-btn" bindtap="closeSubmitModal" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">{{documentCount === total ? '继续阅读' : '继续答题'}}</button>
+          <button class="q-button q-button--primary pra-btn primary" bindtap="forceSubmit" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">{{documentCount === total ? '确认结束' : '确认交卷'}}</button>
         </view>
       </view>
     </view>
@@ -64,6 +66,7 @@
     <question-overview-sheet
       visible="{{showQuestionOverview}}"
       items="{{overviewItems}}"
+      document-count="{{documentCount}}"
       unanswered-count="{{unansweredCount}}"
       marked-count="{{markedCount}}"
       answered-count="{{total - unansweredCount - pendingConfirmationCount}}"
@@ -79,7 +82,7 @@
   </block>
 
   <block wx:elif="{{isCompleted}}">
-    <scroll-view class="pra-result" scroll-y enhanced bounces show-scrollbar="{{false}}">
+    <scroll-view class="pra-result" scroll-into-view="{{reviewAnchor}}" scroll-y enhanced bounces show-scrollbar="{{false}}">
       <view wx:if="{{submitError}}" class="pra-submit-error">
         <text class="pra-submit-error-text">{{submitError}}</text>
         <button
@@ -100,7 +103,7 @@
         <view class="res-card-split"></view>
         <view class="res-card-cell">
           <text class="res-card-value">{{total - unansweredCount}}/{{total}}</text>
-          <text class="res-card-label">已答/总题</text>
+          <text class="res-card-label">{{documentCount === total ? '已读/总篇数' : (documentCount ? '已完成/总数' : '已答/总题')}}</text>
         </view>
         <view class="res-card-split"></view>
         <view class="res-card-cell">
@@ -112,14 +115,15 @@
       <!-- 答题明细：与答题过程中的答题卡同一套配色 -->
       <view class="res-detail">
         <view class="res-detail-head">
-          <text class="res-detail-title">答题明细</text>
-          <text class="res-detail-sub">客观正确率 {{objectiveAccuracyText}}<text wx:if="{{objectiveCount}}"> · 最高分 {{bestScore}}</text></text>
+          <text class="res-detail-title">{{documentCount === total ? '阅读明细' : '答题明细'}}</text>
+          <text class="res-detail-sub" wx:if="{{documentCount !== total}}">客观正确率 {{objectiveAccuracyText}}<text wx:if="{{objectiveCount}}"> · 最高分 {{bestScore}}</text></text>
         </view>
 
         <view class="res-legend">
-          <view class="res-legend-item"><view class="res-dot dot-correct"></view><text class="res-legend-text">答对</text></view>
-          <view class="res-legend-item"><view class="res-dot dot-wrong"></view><text class="res-legend-text">答错</text></view>
-          <view class="res-legend-item"><view class="res-dot dot-pending"></view><text class="res-legend-text">未答</text></view>
+          <view class="res-legend-item" wx:if="{{documentCount !== total}}"><view class="res-dot dot-correct"></view><text class="res-legend-text">答对</text></view>
+          <view class="res-legend-item" wx:if="{{documentCount !== total}}"><view class="res-dot dot-wrong"></view><text class="res-legend-text">答错</text></view>
+          <view class="res-legend-item" wx:if="{{documentCount}}"><view class="res-dot dot-read"></view><text class="res-legend-text">已读</text></view>
+          <view class="res-legend-item"><view class="res-dot dot-pending"></view><text class="res-legend-text">{{documentCount === total ? '未读' : (documentCount ? '未完成' : '未答')}}</text></view>
           <view class="res-legend-item"><view class="res-mark-dot"></view><text class="res-legend-text">标记</text></view>
         </view>
 
@@ -129,7 +133,7 @@
             <view
               wx:for="{{group.items}}"
               wx:key="index"
-              class="res-cell {{item.answered ? (item.isShortAnswer ? 'cell-unscored' : (item.isCorrect ? 'cell-correct' : 'cell-wrong')) : 'cell-pending'}}"
+              class="res-cell {{item.answered ? (item.isDocument ? 'cell-read' : (item.isShortAnswer ? 'cell-unscored' : (item.isCorrect ? 'cell-correct' : 'cell-wrong'))) : 'cell-pending'}}"
               data-index="{{item.index}}"
               bindtap="jumpToQuestion"
               hover-class="cell-flat-hover"
@@ -153,8 +157,8 @@
         <button class="q-button  pra-btn" bindtap="returnHome" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">回到首页</button>
       </view>
 
-      <view class="res-review">
-        <text class="res-review-title">逐题回顾</text>
+      <view id="review-list" class="res-review">
+        <text class="res-review-title">{{documentCount === total ? '文档回顾' : '逐题回顾'}}</text>
 
         <view class="res-review-bar">
           <view class="res-filters">
@@ -167,6 +171,7 @@
               hover-stay-time="80"
             >全部 {{resultFilterCounts.all}}</view>
             <view
+              wx:if="{{documentCount !== total}}"
               class="res-filter {{resultFilter === 'correct' ? 'active' : ''}}"
               data-filter="correct"
               bindtap="handleResultFilter"
@@ -175,6 +180,7 @@
               hover-stay-time="80"
             >正确 {{resultFilterCounts.correct}}</view>
             <view
+              wx:if="{{documentCount !== total}}"
               class="res-filter {{resultFilter === 'wrong' ? 'active' : ''}}"
               data-filter="wrong"
               bindtap="handleResultFilter"
@@ -189,21 +195,22 @@
               hover-class="chip-flat-hover"
               hover-start-time="0"
               hover-stay-time="80"
-            >未答 {{resultFilterCounts.unanswered}}</view>
-            <view class="res-filter {{resultFilter === 'unscored' ? 'active' : ''}}" data-filter="unscored" bindtap="handleResultFilter" hover-class="chip-flat-hover" hover-start-time="0" hover-stay-time="80">不计分 {{resultFilterCounts.unscored}}</view>
-            <view class="res-filter {{resultFilter === 'review' ? 'active' : ''}}" data-filter="review" bindtap="handleResultFilter" hover-class="chip-flat-hover" hover-start-time="0" hover-stay-time="80">待复习 {{resultFilterCounts.review}}</view>
+            >{{documentCount === total ? '未读' : (documentCount ? '未完成' : '未答')}} {{resultFilterCounts.unanswered}}</view>
+            <view wx:if="{{documentCount !== total}}" class="res-filter {{resultFilter === 'unscored' ? 'active' : ''}}" data-filter="unscored" bindtap="handleResultFilter" hover-class="chip-flat-hover" hover-start-time="0" hover-stay-time="80">不计分 {{resultFilterCounts.unscored}}</view>
+            <view wx:if="{{documentCount !== total}}" class="res-filter {{resultFilter === 'review' ? 'active' : ''}}" data-filter="review" bindtap="handleResultFilter" hover-class="chip-flat-hover" hover-start-time="0" hover-stay-time="80">待复习 {{resultFilterCounts.review}}</view>
           </view>
 
           <input
             class="res-search"
             type="text"
             value="{{resultKeyword}}"
-            placeholder="搜索题干或选项"
+            placeholder="{{documentCount ? '搜索学习内容' : '搜索题干或选项'}}"
             placeholder-class="res-search-ph"
             bindinput="handleResultSearch"
           />
         </view>
 
+        <include src="../../templates/practice-review-pager.wxml" />
         <view wx:if="{{!filteredResultItems.length}}" class="res-empty">
           <text>{{resultFilterEmptyText}}</text>
         </view>
@@ -211,7 +218,7 @@
         <view
           wx:for="{{filteredResultItems}}"
           wx:key="id"
-          class="res-item {{item.answered && !item.isShortAnswer && !item.isCorrect ? 'is-wrong' : ''}}"
+          class="res-item {{item.answered && !item.isDocument && !item.isShortAnswer && !item.isCorrect ? 'is-wrong' : ''}}"
           data-id="{{item.id}}"
           bindtap="handleOpenQuestionDetail"
           hover-class="res-item-hover"
@@ -223,11 +230,14 @@
             <text class="res-item-type">{{item.typeText}}</text>
             <text wx:if="{{item.contentUpdated}}" class="res-item-type">题目已更新</text>
             <button wx:if="{{item.contentUpdated && item.latestAvailable}}" class="practice-latest-link" data-id="{{item.id}}" catchtap="handleViewLatest" aria-label="查看新版题目与答案" hover-class="text-hover">查看新版</button>
-            <text class="res-item-flag {{item.answered ? (item.isShortAnswer ? 'skip' : (item.isCorrect ? 'ok' : 'no')) : 'skip'}}">{{item.isShortAnswer ? (item.answered ? '已作答 · 不计分' : '未作答 · 不计分') : (item.answered ? (item.isCorrect ? '正确' : '错误') : '未答')}}</text>
+            <text wx:if="{{item.isDocument}}" class="res-item-flag skip">{{item.answered ? '已读' : '未读'}} · 不计分</text>
+            <text wx:else class="res-item-flag {{item.answered ? (item.isShortAnswer ? 'skip' : (item.isCorrect ? 'ok' : 'no')) : 'skip'}}">{{item.isShortAnswer ? (item.answered ? '已作答 · 不计分' : '未作答 · 不计分') : (item.answered ? (item.isCorrect ? '正确' : '错误') : '未答')}}</text>
           </view>
           <view class="pra-material" wx:if="{{item.material}}"><rich-content images text="{{(item.material.passage) || ''}}" format="{{(item.material.contentFormat) || 'PLAIN_TEXT'}}" /></view>
           <question-images wx:if="{{item.material}}" paths="{{(item.material.imagePaths) || []}}" />
           <rich-content images class="res-item-stem" text="{{(item.stem) || ''}}" format="{{(item.contentFormat) || 'PLAIN_TEXT'}}" blanks="{{item.blankInputs}}" disabled />
+          <text wx:if="{{item.isDocument}}" class="res-document-link">阅读全文</text>
+          <block wx:else>
           <question-images paths="{{(item.imagePaths) || []}}" />
           <view class="res-item-line">
             <text class="res-item-label">你的答案</text>
@@ -252,7 +262,9 @@
             <text class="res-item-label">解析</text>
             <rich-content images class="res-item-value" text="{{(item.explanation) || ''}}" format="{{(item.contentFormat) || 'PLAIN_TEXT'}}" />
           </view>
+          </block>
         </view>
+        <include src="../../templates/practice-review-pager.wxml" />
       </view>
 
       <view class="pra-body-pad"></view>

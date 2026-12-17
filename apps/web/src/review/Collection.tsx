@@ -1,19 +1,16 @@
 import { useRef, useState } from 'react'
-import { ArrowRight, ChevronDown, ChevronUp, RotateCw, Star } from 'lucide-react'
+import { ArrowRight, ArrowUpDown, BookOpen, ChevronDown, ChevronUp, Layers, RotateCw, Star } from 'lucide-react'
 import { inlineImageIds, parseContent, plainText } from '@qanda/content-format'
 import { api, query } from '../api'
-import { Content } from '../Content'
+import { Content, DocumentContent } from '../Content'
+import { questionNames } from '../QuestionBody'
 import { fontPx, getPreferences } from '../account/preferences'
 import { Modal } from '../Modal'
+import { SelectMenu } from '../SelectMenu'
 import type { Question } from '../practice/types'
 import type { Page, Scope } from '../types'
 import { answerText, buildScope, dateLabel, type Chip, type CollectionKind, type CollectionRow, type CollectionSummary } from './model'
 import { Notebook, Pagination, Pending, useRead } from './shared'
-
-const questionNames = {
-  SINGLE_CHOICE: '单选题', MULTIPLE_CHOICE: '多选题', TRUE_FALSE: '判断题',
-  SHORT_ANSWER: '简答题', FILL_BLANK: '填空题', READING: '阅读题',
-}
 
 const tabs: Record<CollectionKind, [Chip, string, keyof CollectionSummary][]> = {
   WRONG: [['all', '客观错题', 'total'], ['repeat', '反复错', 'repeatCount'], ['recent', '近 7 天', 'recentCount'], ['subjective', '主观待复习', 'subjectiveCount']],
@@ -21,6 +18,7 @@ const tabs: Record<CollectionKind, [Chip, string, keyof CollectionSummary][]> = 
 }
 
 function excerpt(row: CollectionRow) {
+  if (row.type === 'MARKDOWN') return plainText(parseContent(row.stem, 'DOCUMENT')).trim() || '查看文档'
   const text = plainText(parseContent(row.stem, row.contentFormat)).replace(/\{\{\d+\}\}/g, '______')
   return text.trim() || '查看完整题目'
 }
@@ -30,6 +28,9 @@ function Explanation({ row, reveal }: { row: CollectionRow; reveal: boolean }) {
   const detail = useRead<Question>('/questions/' + row.questionId + '?includeAnswers=true')
   const q = detail.data
   if (!q) return <Pending {...detail}/>
+  if (q.type === 'MARKDOWN') return <div className="rv-detail" style={{ fontSize: fontPx[getPreferences().fontSize] }}>
+    <DocumentContent question={q}/>
+  </div>
   const format = q.contentFormat
   const stemImages = inlineImageIds([q.stem], format)
   const embedded = inlineImageIds([...q.options.map(o => o.content), q.explanation ?? '', q.referenceAnswer ?? '', ...(q.scoringPoints ?? [])], format)
@@ -136,19 +137,21 @@ export function Collection({ kind, onPractice }: CollectionProps) {
     </div>
     {summary.error && <Pending {...summary}/>}
     <div className="rv-filters">
-      <select className="rv-select" aria-label="筛选科目" value={subjectId} onChange={e => { setSubject(e.target.value); setBank(''); resetPage() }}>
-        <option value="">全部科目</option>
-        {[...subjects].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </select>
-      <select className="rv-select" aria-label="筛选题库" value={bankId} onChange={e => { setBank(e.target.value); resetPage() }}>
-        <option value="">全部题库</option>
-        {[...banks].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </select>
-      <select className="rv-select" aria-label="排序方式" value={sort} onChange={e => { setSort(e.target.value); resetPage() }}>
-        {wrong && chip !== 'subjective' && <option value="urgent">最需复习</option>}
-        <option value="recent">{wrong ? '最近更新' : '最近收藏'}</option>
-        {!wrong && <option value="old">最早收藏</option>}
-      </select>
+      <SelectMenu label="筛选科目" icon={BookOpen} value={subjectId} filtered={!!subjectId}
+        search={subjects.size > 6 ? '科目' : undefined}
+        choices={[{value:'',label:'全部科目'}, ...Array.from(subjects, ([value,label]) => ({value,label}))]}
+        onChange={id => { setSubject(id); setBank(''); resetPage() }}/>
+      <SelectMenu label="筛选题库" icon={Layers} value={bankId} filtered={!!bankId}
+        search={banks.size > 6 ? '题库' : undefined}
+        choices={[{value:'',label:'全部题库'}, ...Array.from(banks, ([value,label]) => ({value,label}))]}
+        onChange={id => { setBank(id); resetPage() }}/>
+      <SelectMenu label="排序方式" icon={ArrowUpDown} value={sort}
+        choices={[
+          ...(wrong && chip !== 'subjective' ? [{value:'urgent',label:'最需复习'}] : []),
+          {value:'recent',label:wrong ? '最近更新' : '最近收藏'},
+          ...(!wrong ? [{value:'old',label:'最早收藏'}] : []),
+        ]}
+        onChange={next => { setSort(next); resetPage() }}/>
       {list && <span className="rv-total">共 {list.total} 题</span>}
       {scope ? <button className="btn primary" onClick={() => onPractice(scope)}>
         {wrong ? chip === 'subjective' ? '复习简答题' : '错题重练' : '练习收藏'}<ArrowRight size={16}/>
@@ -165,7 +168,7 @@ export function Collection({ kind, onPractice }: CollectionProps) {
         {list.items.map(row => {
           const open = expanded === row.questionId
           const one = row.available && buildScope(kind, chip, [row], 1, row.questionId)
-          const caption = !row.available ? '暂不可练' : !wrong ? (row.practiced ? '已练习' : '待练习')
+          const caption = !row.available ? '暂不可练' : row.type === 'MARKDOWN' ? (row.practiced ? '已读' : '未读') : !wrong ? (row.practiced ? '已练习' : '待练习')
             : chip === 'subjective' ? '待复习' : '错 ' + row.wrongCount + ' 次'
           return <li key={row.questionId} className={open ? 'rv-expanded' : ''}>
             <div className="rv-question-bar">
@@ -184,7 +187,7 @@ export function Collection({ kind, onPractice }: CollectionProps) {
             </button>
             {open && <div className="rv-read">
               <Explanation row={row} reveal={wrong}/>
-              {one && <button className="rv-link" onClick={() => onPractice(one)}>单题练习<ArrowRight size={15}/></button>}
+              {one && <button className="rv-link" onClick={() => onPractice(one)}>{row.type === 'MARKDOWN' ? '阅读文档' : '单题练习'}<ArrowRight size={15}/></button>}
             </div>}
           </li>
         })}

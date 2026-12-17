@@ -81,6 +81,23 @@ try {
   subject.applyViewModelResult({ data: { answerText: '旧值', blankInputs: [], timerText: '00:41' } })
   assert.equal(subject.data.answerText, '原生输入', '聚焦期间保持原生输入')
 
+  const documents = page()
+  const point = { section: 2, fraction: 0.5 }
+  documents.selectComponent = selector => selector === '#document-reader' ? { getBookmark: () => point } : null
+  documents.scheduleMeasure = () => {}
+  function visit(currentIndex, revisionId, sessionId = 'practice') {
+    const currentQuestion = revisionId ? { id: 'doc', revisionId, isDocument: true } : { id: 'quiz' }
+    documents.applyViewModelResult({ data: { sessionId, currentIndex, currentQuestion } })
+    return documents.data.documentBookmark
+  }
+  visit(0, 'v1')
+  visit(1)
+  assert.equal(visit(2, 'v2'), null, '不同修订独立记忆阅读位置')
+  assert.deepEqual(visit(0, 'v1'), point, '从另一篇文档返回时恢复阅读位置')
+  visit(1)
+  assert.deepEqual(visit(0, 'v1'), point, '从普通题返回时也恢复阅读位置')
+  assert.equal(visit(0, 'v1', 'next'), null, '新练习不继承上次位置')
+
   const measured = page()
   measured.data.currentQuestion = { material: first.material, isFillBlank: false }
   measured.createSelectorQuery = () => {
@@ -152,6 +169,23 @@ const rich = Object.assign({ properties: { managedKeyboard: true }, triggerEvent
 rich.focusBlank({ currentTarget: { dataset: { index: 1 } } })
 returnRects([{ top: 10 }, { top: 250, height: 30 }])
 assert.deepEqual(events.at(-1), { name: 'blankfocus', detail: { offsetTop: 240, height: 30 } })
+const inputPatches = []
+rich.setData = (patch, done) => { inputPatches.push(patch); done() }
+function typeBlank(value) {
+  rich.inputBlank({ currentTarget: { dataset: { index: 1 } }, detail: { value } })
+  return returnRects
+}
+typeBlank('for')([{ top: 10 }, { top: 250, height: 30 }])
+assert.equal(events.at(-1).name, 'blankinput', '在同一行改变宽度不重复触发聚焦')
+const previousMeasure = typeBlank('for a')
+typeBlank('for a long time')([{ top: 10 }, { top: 286, height: 30 }])
+previousMeasure([{ top: 10 }, { top: 250, height: 30 }])
+assert.deepEqual(events.at(-1), { name: 'blankfocus', detail: { offsetTop: 276, height: 30 } }, '换行后只使用最新的空位坐标')
+typeBlank('')([{ top: 10 }, { top: 250, height: 30 }])
+assert.deepEqual(inputPatches, ['for', 'for a', 'for a long time', ''].map(value => ({ 'measured[1]': value })), '输入和删除只更新当前空的测宽文本，保留原生光标')
+rich.focusBlank({ currentTarget: { dataset: { index: 0 } } })
+rich.blurBlank({ currentTarget: { dataset: { index: 1 } } })
+assert.equal(rich.focusedBlankIndex, 0, '旧空位迟到的失焦事件不影响新空位')
 rich.blurBlank()
 const afterBlur = events.length
 returnRects([{ top: 10 }, { top: 250, height: 30 }])

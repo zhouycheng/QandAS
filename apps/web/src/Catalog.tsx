@@ -16,33 +16,46 @@ const modes = [
   {label:'背题模式', detail:'直接查看答案和解析', Icon:BookOpen, preset:{mode:'view'}},
 ] as const
 
+function BankCount({ total, answered }: { total: number; answered?: number }) {
+  return <span className="bank-count">{!!answered && <>已练 {answered} / </>}{total} 题</span>
+}
+
 function BankList({ bank, configure, expanded }: { bank: Bank; configure: Configure; expanded: boolean }) {
-  const [open, setOpen] = useState(expanded)
-  const chapters = useResource(open ? bank.id : '', signal => api<Chapter[]>('/question-banks/'+bank.id+'/chapters',{signal}))
+  const [open, setOpen] = useState(expanded && bank.chapterCount !== 0)
+  const chapters = useResource(open || bank.chapterCount == null ? bank.id : '', signal => api<Chapter[]>('/question-banks/'+bank.id+'/chapters',{signal}))
+  const chapterCount = chapters.value?.length ?? bank.chapterCount
   const launch = (chapter?: Chapter) => configure({
     questionBankId:bank.id, title:chapter?.name || bank.name, count:chapter?.questionCount ?? bank.activeQuestionCount,
     ...(chapter && {chapterIds:[chapter.id]}),
   })
+  const title = bank.textbook || bank.description || undefined
+  const count = <BankCount total={bank.activeQuestionCount} answered={bank.progress?.answeredCount}/>
+  if (chapterCount === 0) return <section className="bank">
+    <button className="bank-bar bank-direct" title={title} onClick={() => launch()}>
+      <FileText size={18}/><span className="bank-name">{bank.name}</span>
+      {count}
+      <span className="bank-link">练习<ChevronRight size={15}/></span>
+    </button>
+  </section>
   return <section className="bank">
     <div className="bank-bar">
-      <button className="bank-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="book-art"><BookOpen size={23}/></span>
-        <span><b>{bank.name}</b><small>{bank.textbook || bank.description || bank.activeQuestionCount+' 题'}</small></span>
-        <ChevronDown className={open ? 'open' : ''} size={17}/>
+      <button className="bank-head" title={title} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <BookOpen size={18}/><span className="bank-name">{bank.name}</span>
+        <span className="bank-toggle">{chapterCount != null && chapterCount + ' 章'}<ChevronDown size={15}/></span>
+        {count}
       </button>
-      <button className="bank-action" onClick={() => launch()}>整库练习</button>
+      <button className="bank-link" onClick={() => launch()}>整库练习<ChevronRight size={15}/></button>
     </div>
-    {open && (!chapters.value ? <Status {...chapters}/> : chapters.value.length ?
+    {open && (!chapters.value ? <Status {...chapters}/> :
       <ol className="chapter-list">{chapters.value.map((c,i) =>
         <li key={c.id}>
           <button disabled={!c.questionCount} onClick={() => launch(c)}>
             <span className="chapter-index">{String(i + 1).padStart(2,'0')}</span>
             <span className="chapter-name">{c.name}</span>
-            <span className="chapter-count">{c.questionCount} 题</span>
-            {c.progress && <span className="chapter-progress"><progress value={c.progress.answeredCount} max={c.questionCount || 1}/>{c.progress.answeredCount}/{c.questionCount}</span>}
-            <span className="chapter-link">练习<ChevronRight size={15}/></span>
+            <BankCount total={c.questionCount} answered={c.progress?.answeredCount}/>
+            <span className="bank-link">练习<ChevronRight size={15}/></span>
           </button>
-        </li>)}</ol> : <p className="status">该题库未分章节，可直接整库练习。</p>)}
+        </li>)}</ol>)}
   </section>
 }
 
@@ -65,6 +78,7 @@ export function Catalog({ loggedIn, selection, onSelect, configure, onResume, on
       count:subject.questionCount,...(banks.value.length > 1 && {questionBankIds:banks.value.map(b => b.id)})},mode,banks.value)
   }
   const disabled = !banks.value?.length
+  const singleBank = banks.value?.length === 1
   return <>
     {picker && <SubjectPicker active={subject?.id} filters={filters} close={() => setPicker(false)} pick={(id,filters) => {
       onSelect({id,filters}); setPicker(false)
@@ -88,10 +102,10 @@ export function Catalog({ loggedIn, selection, onSelect, configure, onResume, on
       <div className="catalog-grid">
         <section className="panel directory">
           <header className="catalog-title"><h2>题库目录</h2>
-            {!!banks.value && banks.value.length > 1 && <button className="bank-action" onClick={() => launch()}>联合练习</button>}
+            {!!banks.value && banks.value.length > 1 && <button className="bank-action" onClick={() => launch()}><Layers size={16}/>联合练习</button>}
           </header>
           {!banks.value ? <Status {...banks}/> : banks.value.length
-            ? banks.value.map((b,i) => <BankList key={b.id} bank={b} configure={configure} expanded={i === 0}/>)
+            ? banks.value.map(b => <BankList key={b.id} bank={b} configure={configure} expanded={singleBank}/>)
             : <p className="status">当前科目暂无题库，请切换科目。</p>}
         </section>
         <aside className="panel modes">

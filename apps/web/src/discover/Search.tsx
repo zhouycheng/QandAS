@@ -39,7 +39,8 @@ function Highlight({ text, keyword }: { text: string; keyword: string }) {
 function ResultLabel({ item, keyword }: { item: Hit; keyword: string }) {
   const isQuestion = item.kind === 'QUESTION'
   const excerpt = isQuestion && plainText(parseContent(item.summary || item.title, 'MARKDOWN'))
-  const title = isQuestion ? (excerpt || '查看原题').replace(/\{\{\d+\}\}/g, '______') : item.title
+  const title = item.questionType === 'MARKDOWN' ? excerpt || '查看文档'
+    : isQuestion ? (excerpt || '查看原题').replace(/\{\{\d+\}\}/g, '______') : item.title
   return <>
     <span className="find-type">{item.questionType ? questionNames[item.questionType] : categories[item.kind]}</span>
     <span className="find-label">

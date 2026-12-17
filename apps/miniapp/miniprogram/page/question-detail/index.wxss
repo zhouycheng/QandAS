@@ -195,3 +195,5 @@
 .favorite-btn {
   margin-top: var(--space-md);
 }
+
+.document-detail-actions { display: flex; gap: var(--space-sm); margin-top: var(--space-lg); }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { BookOpen, CheckCheck, ChevronRight, Clock3, FilePenLine, FileText, RotateCw } from 'lucide-react'
+import { BookOpen, CalendarDays, CheckCheck, ChevronRight, Clock3, FilePenLine, FileText, RotateCw } from 'lucide-react'
+import { SelectMenu } from '../SelectMenu'
 import { trialRecords } from '../practice/trial'
 import type { Page } from '../types'
 import type { ReviewProps } from './Review'
@@ -93,10 +94,9 @@ function StatisticsPanel() {
   return <aside className="panel rv-statistics">
     <header className="rv-line">
       <h2>学习统计</h2>
-      <select className="rv-select" value={period} onChange={e => setPeriod(e.target.value)} aria-label="统计时间">
-        <option value="ALL">全部时间</option><option value="DAY">今天</option>
-        <option value="WEEK">近 7 天</option><option value="MONTH">近 30 天</option>
-      </select>
+      <SelectMenu label="统计时间" icon={CalendarDays} value={period} onChange={setPeriod} filtered={period !== 'ALL'}
+        choices={[{value:'ALL',label:'全部时间'}, {value:'DAY',label:'今天'},
+          {value:'WEEK',label:'近 7 天'}, {value:'MONTH',label:'近 30 天'}]}/>
     </header>
     {!data ? <Pending {...stats}/> : <dl className="rv-stat-grid">
       <div><dt>已交卷</dt><dd>{data.practiceCount}<small>次</small></dd></div>

@@ -18,6 +18,12 @@ page {
   --warning-soft: #FFFBEB;
   --danger: #B91C1C;
   --danger-soft: #FEF2F2;
+  --practice-body: #404D61;
+  --practice-ring: #CFD6E0;
+  --practice-correct: #08765D;
+  --practice-correct-soft: #E7F7F1;
+  --practice-wrong: #BC3452;
+  --practice-wrong-soft: #FDEEF1;
   --feedback-dot: #FF3B30;
   --mask: rgba(15, 23, 42, 0.45);
   --font-caption: 11px;
@@ -46,5 +52,7 @@ page {
   --reading-large: 20px;
   --reading-xlarge: 22px;
   --reading-xxlarge: 24px;
-  --font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-family: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-question: "Times New Roman", Times, "Liberation Serif", "Noto Serif", -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 }

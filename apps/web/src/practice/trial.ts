@@ -80,6 +80,7 @@ export async function addTrial(snapshot: Snapshot, state: SessionState) {
   const rules = getRules(snapshot)
   const images = new Set(snapshot.items.flatMap(({itemId, question: q}) => {
     const g = rules.get(itemId)!
+    if (q.type === 'MARKDOWN') return [...(q.assetIds ?? []), ...inlineImageIds([q.stem], 'DOCUMENT')]
     return [
       ...(q.assetIds ?? []), ...(q.material?.assetIds ?? []),
       ...inlineImageIds([q.material?.passage], q.material?.contentFormat),
