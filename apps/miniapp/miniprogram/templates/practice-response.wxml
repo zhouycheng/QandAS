@@ -1,4 +1,6 @@
-<textarea class="pra-answer-input" data-no-swipe="true" adjust-position="{{editLayout}}" bindfocus="onAnswerFocus" bindblur="onAnswerBlur" bindkeyboardheightchange="onKeyboardHeight" wx:if="{{currentQuestion.isShortAnswer && !shouldRevealAnswer}}" value="{{answerText}}" disabled="{{answerLocked || editingLocked}}" maxlength="10000" placeholder="填写你的答案" bindinput="inputAnswerText" />
+<block wx:for="{{[answerInputVersion]}}" wx:key="*this">
+  <textarea class="pra-answer-input" data-no-swipe="true" adjust-position="{{editLayout}}" bindfocus="onAnswerFocus" bindblur="onAnswerBlur" bindkeyboardheightchange="onKeyboardHeight" wx:if="{{currentQuestion.isShortAnswer && !shouldRevealAnswer}}" value="{{answerText}}" disabled="{{answerLocked || editingLocked}}" maxlength="10000" placeholder="填写你的答案" bindinput="inputAnswerText" />
+</block>
         <view wx:if="{{!currentQuestion.isShortAnswer}}" class="pra-options {{currentQuestion.isMultiple ? 'pra-multiple' : ''}} {{preferences.optionOutline ? 'pra-options-outlined' : ''}}">
           <view
             wx:for="{{currentQuestion.options}}"
