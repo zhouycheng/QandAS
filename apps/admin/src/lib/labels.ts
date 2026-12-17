@@ -12,4 +12,5 @@ export const questionTypeLabels: Record<QuestionType, string> = {
   FILL_BLANK: '填空题',
   SHORT_ANSWER: '简答题',
   READING: '阅读理解',
+  MARKDOWN: 'Markdown 文档',
 }

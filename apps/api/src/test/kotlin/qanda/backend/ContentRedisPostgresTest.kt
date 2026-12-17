@@ -67,6 +67,24 @@ class ContentRedisPostgresTest: PostgresFixture() {
         raw("GET","/questions/${f.questions.first()}",token=learner.token).also { assertEquals(404,it.statusCode(),it.body()) }
     }
 
+    @Test fun `bank list counts all chapters even when question counts are cached`() {
+        val f=fixture()
+        val path="/question-banks/${f.bank}/chapters"
+        fun chapterCount()=call("GET","/question-banks?subjectId=${f.subject}",token=null)["items"].single()["chapterCount"].asInt()
+        assertEquals(0,chapterCount())
+        val first=call("POST","/admin$path",mapOf("name" to "第一章","sortOrder" to 0))
+        call("POST","/admin$path",mapOf("name" to "第二章","sortOrder" to 1))
+        val count=call("GET",path,token=null).size()
+        assertEquals(2,count)
+        assertEquals(count,chapterCount())
+        val hits=meters.counter("qanda.content.cache.requests","cache","bank-counts","result","hit")
+        val before=hits.count()
+        assertEquals(count,chapterCount())
+        assertTrue(hits.count()>before)
+        call("DELETE","/admin$path/${id(first)}?expectedVersion=${first["version"].asLong()}")
+        assertEquals(1,chapterCount())
+    }
+
     @Test fun `cached counts expire by content version while individual progress remains live`() {
         val f=fixture();val learner=student();val path="/question-banks?subjectId=${f.subject}&includeProgress=true"
         fun current()=call("GET",path,token=learner.token)["items"].first { it["id"].asText()==f.bank.toString() }

@@ -12,7 +12,7 @@ export function QuestionDetailDrawer({ questionId, questionBanks, onClose }: { q
   const gateway = useAdminGateway()
   const detail = useQuery({ queryKey: ['question-detail', questionId], queryFn: () => gateway.getQuestion(questionId!), enabled: Boolean(questionId) })
   const question = detail.data
-  return <Drawer width={question?.type === 'READING' ? 720 : 560} style={{ maxWidth: '100vw' }} title={question?.type === 'READING' ? '阅读题组详情' : '题目详情'} visible={Boolean(questionId)} onCancel={onClose} footer={null} unmountOnExit>
+  return <Drawer width={question?.type === 'MARKDOWN' ? 840 : question?.type === 'READING' ? 720 : 560} style={{ maxWidth: '100vw' }} title={question?.type === 'MARKDOWN' ? 'Markdown 文档' : question?.type === 'READING' ? '阅读题组详情' : '题目详情'} visible={Boolean(questionId)} onCancel={onClose} footer={null} unmountOnExit>
     {detail.error && <ErrorState message={detail.error.message} onRetry={() => void detail.refetch()} />}
     {detail.isLoading ? <Skeleton text={{ rows: 8 }} animation /> : question ? <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <div className="op-meta"><strong>{questionBanks.find(bank => bank.id === question.questionBankId)?.name ?? '未知题库'}</strong>

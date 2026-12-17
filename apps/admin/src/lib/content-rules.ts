@@ -16,10 +16,18 @@ function record(value: unknown): Record<string, unknown> {
 
 function validateContent(input: QuestionContent, allowReading = true): QuestionContent {
   const metadata = contentMetadata(input)
-  const stem = boundedText(input.stem, input.type === 'READING' ? '题组标题' : '题干', 10000, input.type !== 'READING')
+  const stem = input.type === 'MARKDOWN' ? boundedText(input.stem, 'Markdown 正文', 40000)
+    : boundedText(input.stem, input.type === 'READING' ? '题组标题' : '题干', 10000, input.type !== 'READING')
   const explanation = boundedText(input.explanation, '解析', 10000, false)
   if (input.assetIds && (!Array.isArray(input.assetIds) || input.assetIds.length > 20 || new Set(input.assetIds).size !== input.assetIds.length || input.assetIds.some(id => typeof id !== 'string' || !id.trim()))) throw new Error('图片附件最多 20 张，标识不能为空或重复。')
   const base = { ...metadata, type: input.type, stem, explanation, options: [], correctAnswer: [], assetIds: input.assetIds ?? [] }
+  if (input.type === 'MARKDOWN') {
+    if (!allowReading) throw new Error('Markdown 文档不能作为阅读小题。')
+    if (metadata.contentFormat !== 'MARKDOWN' || metadata.presentation !== 'STANDARD') throw new Error('文档请使用 Markdown 正文格式和普通展示方式。')
+    if (explanation || input.options?.length || input.correctAnswer?.length || input.blanks?.length || input.referenceAnswer != null ||
+      input.scoringPoints?.length || input.passage != null || input.subQuestions?.length) throw new Error('Markdown 文档只需填写正文，不支持选项、答案、解析或小题。')
+    return base
+  }
   if (input.type === 'READING') {
     if (!allowReading) throw new Error('阅读小题不能嵌套阅读题组。')
     const passage = boundedText(input.passage, '阅读材料', 20000)
@@ -81,9 +89,13 @@ export function validateQuestion(input: CreateQuestionInput): CreateQuestionInpu
 
 function parseContent(row: unknown, allowReading = true): QuestionContent {
   const q = record(row)
-  const aliases: Record<string, QuestionType> = { single: 'SINGLE_CHOICE', multiple: 'MULTIPLE_CHOICE', judge: 'TRUE_FALSE', fill: 'FILL_BLANK', short: 'SHORT_ANSWER', reading: 'READING' }
+  const aliases: Record<string, QuestionType> = { single: 'SINGLE_CHOICE', multiple: 'MULTIPLE_CHOICE', judge: 'TRUE_FALSE', fill: 'FILL_BLANK', short: 'SHORT_ANSWER', reading: 'READING', markdown: 'MARKDOWN' }
   const type = aliases[String(q.type)] ?? String(q.type) as QuestionType
   if (type === 'READING' && !allowReading) throw new Error('阅读小题不能嵌套阅读题组。')
+  if (type === 'MARKDOWN' && (q.correctValue != null || q.subQuestions != null || q.answerKeys != null ||
+    [q.options, q.correctAnswer].some(value => value != null && (!Array.isArray(value) || value.length)))) {
+    throw new Error('Markdown 文档不支持选项、答案或小题。')
+  }
   let options = Array.isArray(q.options) ? q.options.map((value) => {
     const o = record(value)
     return { key: String(o.key ?? ''), content: String(o.content ?? o.text ?? '') }

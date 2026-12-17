@@ -2,7 +2,7 @@
 
 ## 覆盖情况
 
-本次使用自编验收材料，实际读取了 `materials.md` 的五节文字与表格、`table-source.csv` 的表头和两行题目，以及 `assets/backup-flow.png` 的完整流程图。流程图的 SVG 源文件一并保留，PNG 在浏览器中渲染后逐项核对了文字和箭头。
+本次使用自编验收材料，实际读取了 `materials.md` 的五节文字与表格、`table-source.csv` 的表头和两行题目，以及 `assets/images/backup-flow.png` 的完整流程图。流程图的 SVG 源文件一并保留，PNG 在浏览器中渲染后逐项核对了文字和箭头。
 
 | 输入 | 处理与输出 |
 | --- | --- |

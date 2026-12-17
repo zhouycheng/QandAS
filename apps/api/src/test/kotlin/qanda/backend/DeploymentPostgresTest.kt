@@ -32,6 +32,7 @@ class DeploymentPostgresTest : PostgresFixture() {
                 statement.executeQuery("SELECT id FROM active_question WHERE false").close()
                 statement.executeQuery("SELECT id FROM visible_question_bank WHERE false").close()
                 statement.executeUpdate("INSERT INTO subject(id,name,status) VALUES(gen_random_uuid(),'Test course','ACTIVE')")
+                statement.execute("ALTER TABLE practice_result DROP COLUMN document_count, ADD CHECK(total_count=objective_count+short_answer_count)")
                 statement.execute("ALTER TABLE practice_item DROP COLUMN confirmed_at")
                 statement.execute("ALTER TABLE question_feedback DROP COLUMN read_version")
                 statement.execute("ALTER TABLE course_request DROP COLUMN read_version")
@@ -56,6 +57,7 @@ class DeploymentPostgresTest : PostgresFixture() {
                 db.update("UPDATE security_policy SET min_password_length=8 WHERE id=1")
             }
             source.connection.use { connection -> connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT document_count FROM practice_result WHERE false").close()
                 statement.executeQuery("SELECT confirmed_at FROM practice_item WHERE false").close()
                 statement.executeQuery("SELECT f.read_version,c.read_version FROM question_feedback f,course_request c WHERE false").close()
                 statement.executeQuery("SELECT count(*) FROM subject").use { row -> row.next();assertEquals(1,row.getInt(1),"结构升级保留已有记录") }

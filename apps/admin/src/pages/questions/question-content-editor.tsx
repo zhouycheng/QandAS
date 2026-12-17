@@ -1,11 +1,15 @@
 import { RichContent } from '../../components/rich-content'
 import { QuestionImages } from '../../components/question-images'
+import { MarkdownEditor } from './markdown-editor'
 import { useRef, useState } from 'react'
 import { Alert, Button, Checkbox, Divider, Form, Input, Modal, Radio, Select, Space, Tag } from '@arco-design/web-react'
 import { IconArrowDown, IconArrowUp, IconDelete, IconPlus } from '@arco-design/web-react/icon'
 import { questionTypeLabels } from '../../lib/labels'
 import { createQuestionContent } from '../../lib/question-content'
 import type { AtomicQuestionContent, AtomicQuestionType, QuestionContent, QuestionType, ReadingSubQuestion } from '../../types/admin'
+
+const typeOptions = Object.entries(questionTypeLabels).map(([value, label]) => ({ value, label }))
+const subTypeOptions = typeOptions.filter(({ value }) => value !== 'READING' && value !== 'MARKDOWN')
 
 export function QuestionContentEditor({ value, onChange, disabled, prefix = '', allowReading = true, bankId, onBusyChange }: {
   value: QuestionContent
@@ -22,11 +26,6 @@ export function QuestionContentEditor({ value, onChange, disabled, prefix = '', 
   const label = (name: string) => `${prefix}${name}`
   const picker = useRef<HTMLInputElement>(null)
   const selection = useRef<{ field: 'passage'; start: number; end: number } | null>(null)
-  const references: Record<string,string[]> = {}
-  const fields = [['题干', q.stem], ['阅读材料', q.passage], ['解析',q.explanation], ['参考答案',q.referenceAnswer], ...(q.scoringPoints || []).map(text => ['参考要点', text]), ...q.options.map(o => ['选项 ' + o.key, o.content])]
-  for (const [field, text] of fields) for (const match of (text || '').matchAll(/!\[([^\]\n]*)\]\(asset:([\w.-]+)\)/g)) {
-    ;(references[match[2]] ??= []).push(field!)
-  }
   function fieldPreview(text?: string) {
     if (q.contentFormat !== 'MARKDOWN' || !text || !/(?:^|\n) {0,3}(?:`{3,}|~{3,})|!\[[^\]]*\]\(asset:/.test(text)) return null
     return <div className="question-field-preview"><RichContent text={text} format={q.contentFormat} assetIds={q.assetIds} /></div>
@@ -44,10 +43,13 @@ export function QuestionContentEditor({ value, onChange, disabled, prefix = '', 
     if (type === q.type) return
     const next = createQuestionContent(type)
     next.stem = type === 'FILL_BLANK' ? `${q.stem} {{1}}`.trim() : q.stem
-    next.explanation = q.explanation
-    next.contentFormat = q.contentFormat
+    if (type !== 'MARKDOWN') {
+      next.explanation = q.explanation
+      next.contentFormat = q.contentFormat
+    }
     next.assetIds = q.assetIds
     const cleared: string[] = []
+    if (type === 'MARKDOWN' && q.explanation.trim()) cleared.push('解析')
     const bothChoice = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(q.type) && ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(type)
     if (bothChoice) {
       next.options = q.options
@@ -78,11 +80,20 @@ export function QuestionContentEditor({ value, onChange, disabled, prefix = '', 
     if (sub.stem.trim()) Modal.confirm({ title: '移除这道小题？', content: '保存题组后生效。取消整个编辑可以保留原有内容。', okText: '移除小题', cancelText: '继续编辑', onOk: remove })
     else remove()
   }
+  const typePicker = <Form.Item label={label('题型')} required>
+    <Select aria-label={label('题型')} value={q.type} disabled={disabled} onChange={changeType} options={allowReading ? typeOptions : subTypeOptions} />
+  </Form.Item>
+  if (q.type === 'MARKDOWN') return <div className="bw-content-editor">
+    {typePicker}
+    <MarkdownEditor value={q} onChange={onChange} bankId={bankId} disabled={disabled} onBusyChange={onBusyChange} />
+  </div>
+  const references: Record<string,string[]> = Object.create(null)
+  const fields = [['题干', q.stem], ['阅读材料', q.passage], ['解析',q.explanation], ['参考答案',q.referenceAnswer], ...(q.scoringPoints || []).map(text => ['参考要点', text]), ...q.options.map(o => ['选项 ' + o.key, o.content])]
+  for (const [field, text] of fields) for (const match of (text || '').matchAll(/!\[([^\]\n]*)\]\(asset:([\w.-]+)\)/g)) {
+    ;(references[match[2]] ??= []).push(field!)
+  }
   return <div className="bw-content-editor">
-    <Form.Item label={label('题型')} required>
-      <Select aria-label={label('题型')} value={q.type} disabled={disabled} onChange={changeType}
-        options={Object.entries(questionTypeLabels).filter(([type]) => allowReading || type !== 'READING').map(([value, label]) => ({ value, label }))} />
-    </Form.Item>
+    {typePicker}
     {['FILL_BLANK', 'SHORT_ANSWER'].includes(q.type) && <Form.Item label={label('展示方式')} extra={q.presentation === 'CODE_ANALYSIS' ? '在题干中给出完整代码；填空题填写运行结果，简答题说明自己的理解。' : undefined}><Select value={q.presentation || 'STANDARD'} disabled={disabled} options={[{ value: 'STANDARD', label: '普通题目' }, { value: 'CONCEPT', label: '概述题' }, { value: 'CODE_ANALYSIS', label: '代码分析' }]} onChange={presentation => change({ presentation, codeLanguage: null, ...(presentation === 'CODE_ANALYSIS' && q.type === 'FILL_BLANK' ? { blankMatch: { ignoreCase: false, trimWhitespace: q.blankMatch?.trimWhitespace ?? true } } : {}) })} /></Form.Item>}
     <Form.Item label={label(q.type === 'READING' ? '题组标题' : '题干')} required={q.type !== 'READING'}
       extra={q.type === 'FILL_BLANK' ? '用 {{1}}、{{2}} 标记空位，每个编号在题干中出现一次。添加空位会自动补到题干末尾，可调整位置。' : undefined}>
@@ -153,7 +164,7 @@ export function QuestionContentEditor({ value, onChange, disabled, prefix = '', 
         <QuestionContentEditor value={sub} onChange={(next) => updateSub(sub.id, next)} disabled={disabled} allowReading={false} prefix={`小题${index + 1}`} bankId={bankId} onBusyChange={onBusyChange} />
       </section>)}
       {!subQuestions.length && <p className="empty-note">先选择小题题型，再添加第一道小题。</p>}
-      <div className="bw-add-sub"><Select aria-label="新增小题题型" value={newSubType} disabled={disabled} onChange={setNewSubType} options={Object.entries(questionTypeLabels).filter(([type]) => type !== 'READING').map(([value, label]) => ({ value, label }))} />
+      <div className="bw-add-sub"><Select aria-label="新增小题题型" value={newSubType} disabled={disabled} onChange={setNewSubType} options={subTypeOptions} />
         <Button type="dashed" icon={<IconPlus />} disabled={disabled || subQuestions.length >= 50} onClick={() => change({ subQuestions: [...subQuestions, { ...createQuestionContent(newSubType) as AtomicQuestionContent, id: crypto.randomUUID() }] })}>添加小题</Button></div>
     </>}
     <Form.Item label={label(q.type === 'READING' ? '材料说明（选填）' : '答案解析（发布前必填）')} className="section-gap">

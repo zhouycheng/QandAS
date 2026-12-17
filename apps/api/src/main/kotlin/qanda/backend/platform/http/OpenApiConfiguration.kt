@@ -102,18 +102,18 @@ class OpenApiConfiguration {
             }
             for(key in listOf("expectedVersion","expectedContentVersion")) schema.properties?.get(key)?.minimum=java.math.BigDecimal.ONE
             if(clazz.simpleName in setOf("QuestionInput","ReadingChildInput")) {
-                schema.properties.getValue("stem").maxLength=10000
+                schema.properties.getValue("stem").maxLength=if(clazz.simpleName=="QuestionInput") 40000 else 10000
                 schema.properties["assetIds"]?.maxItems=20
                 schema.properties["scoringPoints"]?.maxItems=30
                 schema.properties["codeLanguage"]=Schema<Any>().types(setOf("null"))
-                schema.oneOf=listOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING").filter { it!="READING" || clazz.simpleName=="QuestionInput" }.map { kind ->
+                schema.oneOf=listOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING","MARKDOWN").filter { it !in setOf("READING","MARKDOWN") || clazz.simpleName=="QuestionInput" }.map { kind ->
                     val branch=ObjectSchema().addProperty("type",StringSchema()._enum(listOf(kind)))
                     branch.addProperty("presentation",StringSchema()._enum(when(kind) {
                         "SHORT_ANSWER" -> listOf("STANDARD","CONCEPT","CODE_ANALYSIS")
                         "FILL_BLANK" -> listOf("STANDARD","CONCEPT","CODE_ANALYSIS")
                         else -> listOf("STANDARD")
                     }))
-                    if(kind!="READING") branch.addProperty("stem",StringSchema().minLength(1).maxLength(10000).pattern("\\S"))
+                    if(kind!="READING") branch.addProperty("stem",StringSchema().minLength(1).maxLength(if(kind=="MARKDOWN") 40000 else 10000).pattern("\\S"))
                     when(kind) {
                         "SINGLE_CHOICE","MULTIPLE_CHOICE" -> {
                             branch.addProperty("options",ArraySchema().minItems(2).maxItems(26))
@@ -137,7 +137,16 @@ class OpenApiConfiguration {
                             branch.addProperty("options",ArraySchema().maxItems(0));branch.addProperty("correctAnswer",ArraySchema().maxItems(0))
                             branch.addProperty("correctValue",Schema<Any>().types(setOf("null")));branch.addProperty("referenceAnswer",Schema<Any>().types(setOf("null")))
                         }
+                        "MARKDOWN" -> {
+                            branch.addProperty("contentFormat", StringSchema()._enum(listOf("MARKDOWN")))
+                            branch.addProperty("explanation", StringSchema().maxLength(0))
+                            for (key in listOf("options","correctAnswer","blanks","scoringPoints","subQuestions"))
+                                branch.addProperty(key, ArraySchema().maxItems(0))
+                            for (key in listOf("correctValue","referenceAnswer","passage"))
+                                branch.addProperty(key, Schema<Any>().types(setOf("null")))
+                        }
                         "READING" -> {
+                            branch.addProperty("stem",StringSchema().maxLength(10000))
                             branch.addProperty("passage",StringSchema().minLength(1).maxLength(20000).pattern("\\S"))
                             branch.addProperty("subQuestions",ArraySchema().minItems(1).maxItems(50));branch.required=listOf("passage","subQuestions")
                         }

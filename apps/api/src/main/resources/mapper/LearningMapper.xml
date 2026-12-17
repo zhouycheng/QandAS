@@ -3,7 +3,7 @@
 <mapper namespace="qanda.backend.learning.LearningMapper">
   <select id="includedSessions" resultType="java.util.UUID">SELECT s.id FROM practice_session s WHERE s.user_id=#{f.userId} AND s.status='SUBMITTED' AND s.submitted_at &gt;=#{f.start} AND s.submitted_at &lt;#{f.end} AND s.id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach></select>
   <select id="pendingSessions" resultType="qanda.backend.learning.PendingSessionRow">SELECT id,submitted_at FROM practice_session WHERE user_id=#{userId} AND status='SUBMITTED' AND id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach></select>
-  <select id="knownQuestions" resultType="java.util.UUID">SELECT DISTINCT i.question_id FROM practice_item i JOIN practice_session s ON s.id=i.session_id WHERE s.user_id=#{f.userId} AND s.status='SUBMITTED' AND s.submitted_at &gt;=#{f.start} AND s.submitted_at &lt;#{f.end} AND i.outcome IN ('CORRECT','WRONG','SELF_RATED') AND i.question_id IN
+  <select id="knownQuestions" resultType="java.util.UUID">SELECT DISTINCT i.question_id FROM practice_item i JOIN practice_session s ON s.id=i.session_id WHERE s.user_id=#{f.userId} AND s.status='SUBMITTED' AND s.submitted_at &gt;=#{f.start} AND s.submitted_at &lt;#{f.end} AND i.outcome IN ('CORRECT','WRONG','SELF_RATED','READ') AND i.question_id IN
     (SELECT p.question_id FROM practice_item p JOIN practice_session ps ON ps.id=p.session_id WHERE ps.user_id=#{f.userId} AND ps.id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>)</select>
   <sql id="practiceFilter">s.status='SUBMITTED' AND s.submitted_at &gt;= #{f.start} AND s.submitted_at &lt; #{f.end}<if test="f.userId != null">AND s.user_id=#{f.userId} </if></sql>
   <select id="stats" resultType="qanda.backend.learning.StatsRow">
@@ -13,7 +13,7 @@
         coalesce(sum(r.unanswered_count),0) unanswered_count,coalesce(sum(r.short_answer_count),0) short_answer_count,
         coalesce(sum(r.duration_seconds),0) duration_seconds FROM practice_result r JOIN sessions s ON s.id=r.session_id
     ), items AS (
-      SELECT count(DISTINCT i.question_id) FILTER(WHERE i.outcome IN ('CORRECT','WRONG','SELF_RATED')) distinct_count,
+      SELECT count(DISTINCT i.question_id) FILTER(WHERE i.outcome IN ('CORRECT','WRONG','SELF_RATED','READ')) distinct_count,
         count(*) FILTER(WHERE i.self_assessment IS NOT NULL) self_rated_count,
         count(*) FILTER(WHERE i.self_assessment='CORRECT') self_correct_count,
         count(*) FILTER(WHERE i.self_assessment='WRONG') self_wrong_count

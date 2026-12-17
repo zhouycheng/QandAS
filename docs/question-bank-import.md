@@ -6,7 +6,7 @@
 
 题目、选项、阅读材料和解析使用 `![图注](asset:图号)` 引用原图，例如 `![电路图](asset:fig-01)`。视频使用 HTTPS 链接。存量资料缺少来源时，迁移核验清单逐题记录。旧小程序沿用原目录、题目和练习接口，练习仍按创建时的修订读取。
 
-规范和样例见[题包 Schema](question-bank-import/schema.json)和[六类题型示例](question-bank-import/examples/six-types.json)。在题库详情下载 Skill 安装包，解压后在制题 Skill 目录中运行 `node scripts/validate.cjs /path/to/bank.json`。
+规范和样例见[题包 Schema](question-bank-import/schema.json)、[六类题型示例](question-bank-import/examples/six-types.json)和 [Markdown 文档示例](question-bank-import/examples/markdown-document.json)。在题库详情下载 Skill 安装包，解压后在制题 Skill 目录中运行 `node scripts/validate.cjs /path/to/bank.json`。
 
 ## 通过 MCP 导入
 
@@ -33,7 +33,7 @@
 
 ## 题目字段与限制
 
-共同字段为 `id`、`type`、`stem`、`explanation`、`provenance`。根题目可带本地 `chapterId`；`assetIds` 引用文件图片。每项通过 `contentFormat` 指定正文格式，新内容使用 `MARKDOWN`，旧内容缺少字段时按 `PLAIN_TEXT` 读取。公式仅在目标客户端确认支持后使用 TeX 标记；其余情况下使用 Unicode 或清晰的题源图片。正文最多 10000 字，阅读材料最多 20000 字，每题图片最多 20 张。
+共同字段为 `id`、`type`、`stem`。作答题填写 `explanation`，来源记录放在 `provenance`。根题目可带本地 `chapterId`；`assetIds` 引用文件图片。每项通过 `contentFormat` 指定正文格式，新内容使用 `MARKDOWN`，旧内容缺少字段时按 `PLAIN_TEXT` 读取。公式仅在目标客户端确认支持后使用 TeX 标记；其余情况下使用 Unicode 或清晰的题源图片。普通题干最多 10000 字，阅读材料最多 20000 字，独立文档最多 40000 字，每题图片最多 20 张。
 
 | `type` | 专用字段与规则 |
 | --- | --- |
@@ -43,6 +43,7 @@
 | `FILL_BLANK` | `blanks[{answers:[...]}]`，1–20 空，每空 1–20 个可接受答案；题干中的 `{{1}}` 到 `{{n}}` 各出现一次；`blankMatch` 显式设置 `ignoreCase`、`trimWhitespace` |
 | `SHORT_ANSWER` | `referenceAnswer` 必填；`scoringPoints` 选填，最多 30 条，每条最多 1000 字；主观题不计分，交卷后可按参考内容自评 |
 | `READING` | `passage`、`subQuestions` 必填，1–50 小题；小题使用前五种题型，禁止嵌套，章节由材料继承 |
+| `MARKDOWN` | 用 `stem` 保存整篇源码，保留缩进和换行。正文格式固定为 `MARKDOWN`，展示方式为 `STANDARD`。省略选项、答案和解析，不能作为阅读小题 |
 
 选项标识使用 1–8 位大写字母或数字，内容最多 4000 字。填空候选答案最多 500 字。简答参考答案最多 40000 字。题目、来源、选项、空位、图片引用必须完整且一致；额外的拼错字段会报错。
 
@@ -65,7 +66,7 @@
 
 完整原题保留题干、选项与明确答案；不完整选择题可补齐为四项。知识材料可直接编题。无法辨认、答案冲突、条件不足的内容列入复核报告，解决后进入可导入文件。
 
-AI 编写的教学解析保存在 `explanation` 中。缺少解析时逐题补写，阅读子题也要检查。简单题用一两句话说明答案和依据，计算题保留关键算式与单位，阅读题指出材料依据。标记为 AI 补写的解析必须有正文，已有五段式解析可继续导入。提取已有解析时保留原文与来源。
+AI 编写的教学解析保存在 `explanation` 中。作答题缺少解析时逐题补写，阅读子题也要检查，Markdown 文档无需解析。简单题用一两句话说明答案和依据，计算题保留关键算式与单位，阅读题指出材料依据。标记为 AI 补写的解析必须有正文，已有五段式解析可继续导入。提取已有解析时保留原文与来源。
 
 ## 管理员 MCP
 
@@ -95,6 +96,6 @@ python3 apps/api/scripts/verify-bank-migration.py \
 - `POST /api/v1/admin/question-banks/{id}/import-preview`
 - `POST /api/v1/admin/question-banks/{id}/imports`
 
-`GET /api/v1/admin/question-banks` 的可选参数 `quality` 支持 `missingExplanation`（启用题目缺解析）、`unassigned`（有题目未分章）、`empty`（没有可作答题目）。可与课程、发布状态和分页组合使用。
+`GET /api/v1/admin/question-banks` 的可选参数 `quality` 支持 `missingExplanation`（启用的作答题缺解析）、`unassigned`（有题目未分章）、`empty`（既无作答题也无文档）。可与课程、发布状态和分页组合使用。
 
 `POST /api/v1/admin/question-banks/{bankId}/chapters/{id}/dissolve` 使用管理员会话和幂等键。请求体包含章节的 `expectedVersion`、题库的 `expectedContentVersion` 以及可选的 `targetChapterId`。解散操作将题目移到同库的目标章节，目标留空时归入「未分章」。版本冲突返回 409，刷新后重新确认。

@@ -213,8 +213,10 @@ def self_check(contracts):
     child = {k: v for k, v in single.items() if k != "questionBankId"}
     child["id"] = "00000000-0000-4000-8000-000000000002"
     reading = {**common, "type": "READING", "passage": "阅读材料", "subQuestions": [child]}
+    document = {**common, "type": "MARKDOWN", "stem": "# 讲义\n\n" + "内容" * 6000}
     good = [single, {**single, "type": "MULTIPLE_CHOICE", "correctAnswer": ["A", "B"]}, {**common, "type": "TRUE_FALSE", "correctValue": False}, {**common, "type": "SHORT_ANSWER", "referenceAnswer": "参考答案", "scoringPoints": []}, fill, reading]
-    good += [{**fill, "contentFormat": "MARKDOWN", "presentation": "CODE_ANALYSIS"},
+    good += [document, {**document, "contentFormat": "MARKDOWN", "presentation": "STANDARD"},
+             {**fill, "contentFormat": "MARKDOWN", "presentation": "CODE_ANALYSIS"},
              {**common, "type": "SHORT_ANSWER", "referenceAnswer": "参考思路", "contentFormat": "MARKDOWN", "presentation": "CODE_ANALYSIS"}]
     assert all(not contracts.errors(value, question, owner) for value in good)
     bad = [{**single, "type": "UNKNOWN"}, {**single, "correctAnswer": []}, {**single, "correctAnswer": ["A", "A"]},
@@ -226,6 +228,10 @@ def self_check(contracts):
     bad += [{**single, "presentation": "CODE_WRITING"}, {**fill, "presentation": "CODE_WRITING"},
             {**single, "codeLanguage": "python"}, {**single, "contentFormat": "HTML"},
             {**common, "type": "SHORT_ANSWER", "referenceAnswer": "参考", "presentation": "CODE_WRITING"}]
+    bad += [{**document, "contentFormat": "PLAIN_TEXT"}, {**document, "stem": "  "},
+            {**document, "stem": "文" * 40001}, {**document, "correctAnswer": ["A"]},
+            {**document, "referenceAnswer": "参考"}, {**document, "explanation": "解析"},
+            {**reading, "subQuestions": [{"id": child["id"], "type": "MARKDOWN", "stem": "# 子文档"}]}]
     assert all(contracts.errors(value, question, owner) for value in bad)
     return 9 + len(bad)
 

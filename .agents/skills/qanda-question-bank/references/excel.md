@@ -36,6 +36,7 @@ The ordered field names below are codec keys. They describe existing columns A o
 - Judgment answers: write the strings `true` or `false` in sheet 4 column G.
 - Fill blanks: write one candidate per row in sheet 6; blank numbers start at 1 and are consecutive. Write explicit `true`/`false` strings in both matching columns and keep the settings identical for every answer of the same question.
 - Short answers: put the reference answer in sheet 4 column H and each optional reference point in its own sheet 7 row.
+- Markdown documents use `MARKDOWN` in the type column and the full source in the stem column. Leave the parent, answer and explanation columns empty.
 - Reading: write one parent row with type `READING` and the passage in column J. Each child is another question row whose column C references the parent ID. Preserve child order and leave child chapter cells empty so the group inherits the parent's chapter.
 - Provenance: sheet 8 column B contains serialized JSON, one row per question, reading parent, or child. Preserve `origin`, `sourceRefs`, and `ai` from the shared content model. Identify source files and locations in the review report so local source IDs remain resolvable.
 - Attachments: use relative `assets/...` paths. Each row links one asset ID/path to a question ID. Reusing an asset requires the same path for that asset ID. Deliver the actual referenced image files.

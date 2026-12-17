@@ -70597,7 +70597,8 @@
               "TRUE_FALSE",
               "FILL_BLANK",
               "SHORT_ANSWER",
-              "READING"
+              "READING",
+              "MARKDOWN"
             ]
           },
           "stem": {
@@ -71677,6 +71678,10 @@
                   "STANDARD"
                 ]
               },
+              "stem": {
+                "type": "string",
+                "maxLength": 10000
+              },
               "passage": {
                 "type": "string",
                 "maxLength": 20000,
@@ -71693,6 +71698,68 @@
               "passage",
               "subQuestions"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "MARKDOWN"
+                ]
+              },
+              "presentation": {
+                "type": "string",
+                "enum": [
+                  "STANDARD"
+                ]
+              },
+              "stem": {
+                "type": "string",
+                "maxLength": 40000,
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "contentFormat": {
+                "type": "string",
+                "enum": [
+                  "MARKDOWN"
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "maxLength": 0
+              },
+              "options": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "correctAnswer": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "blanks": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "scoringPoints": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "subQuestions": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "correctValue": {
+                "type": "null"
+              },
+              "referenceAnswer": {
+                "type": "null"
+              },
+              "passage": {
+                "type": "null"
+              }
+            }
           }
         ],
         "properties": {
@@ -71708,12 +71775,13 @@
               "TRUE_FALSE",
               "FILL_BLANK",
               "SHORT_ANSWER",
-              "READING"
+              "READING",
+              "MARKDOWN"
             ]
           },
           "stem": {
             "type": "string",
-            "maxLength": 10000
+            "maxLength": 40000
           },
           "chapterId": {
             "type": [
@@ -73124,6 +73192,7 @@
               "WRONG",
               "UNANSWERED",
               "SELF_RATED",
+              "READ",
               null
             ]
           },
@@ -75207,6 +75276,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "chapterCount": {
+            "type": "integer",
+            "format": "int64"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -75231,6 +75304,7 @@
         "required": [
           "activeQuestionCount",
           "categories",
+          "chapterCount",
           "contentVersion",
           "description",
           "id",

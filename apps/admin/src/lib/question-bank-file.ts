@@ -1,4 +1,4 @@
-import { inlineImageIds } from '@qanda/content-format'
+import { inlineImageIds, rewriteInlineImages } from '@qanda/content-format'
 import type { CreateQuestionInput } from '../types/admin'
 import { parseQuestionFile } from './content-rules'
 
@@ -56,6 +56,7 @@ const contentFields = {
   SINGLE_CHOICE: ['options', 'correctAnswer'], MULTIPLE_CHOICE: ['options', 'correctAnswer'],
   TRUE_FALSE: ['correctValue'], FILL_BLANK: ['blanks', 'blankMatch'],
   SHORT_ANSWER: ['referenceAnswer', 'scoringPoints'], READING: ['passage', 'subQuestions'],
+  MARKDOWN: [],
 }
 
 /** Portable identifiers stay in the preview until the administrator maps chapters and images. */
@@ -95,15 +96,15 @@ export function parseImportFile(input: string, bankId: string, zip = false): Par
   })
   const check = (value: unknown, p: string, child = false): Record<string, unknown> => {
     const q = object(value, p), type = String(q.type) as keyof typeof contentFields
-    if (!Object.hasOwn(contentFields, type) || (child && type === 'READING')) fail(`${p}.type`, '题型无效，阅读题组不能嵌套')
+    if (!Object.hasOwn(contentFields, type) || (child && (type === 'READING' || type === 'MARKDOWN'))) fail(`${p}.type`, '题型无效，阅读小题不能是题组或文档')
     fields(q, ['id', ...(zip ? ['status'] : []), 'type', 'contentFormat', 'presentation', 'codeLanguage', 'stem', 'explanation', 'assetIds', 'provenance', ...(!child ? ['chapterId'] : []), ...contentFields[type]], p)
     uniqueId(q.id, `${p}.id`, questionIds)
     if (zip && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(q.id))) fail(p, '题号须为稳定 UUID')
     const options = Array.isArray(q.options) ? q.options.map(o => o?.content) : []
-    if (zip) for (const id of inlineImageIds([q.stem, q.explanation, q.referenceAnswer, q.passage, ...options, ...(Array.isArray(q.scoringPoints) ? q.scoringPoints : [])].map(s => String(s || '')), String(q.contentFormat))) {
+    if (zip || type === 'MARKDOWN') for (const id of inlineImageIds([q.stem, q.explanation, q.referenceAnswer, q.passage, ...options, ...(Array.isArray(q.scoringPoints) ? q.scoringPoints : [])].map(s => String(s || '')), type === 'MARKDOWN' ? 'DOCUMENT' : String(q.contentFormat))) {
       if (!assetIds.has(id)) fail(p, '正文引用的图片不存在：' + id)
     }
-    text(q.stem, `${p}.stem`, 10000, type === 'READING')
+    text(q.stem, `${p}.stem`, type === 'MARKDOWN' ? 40000 : 10000, type === 'READING')
     if (q.chapterId !== undefined && !chapterIds.has(String(q.chapterId))) fail(`${p}.chapterId`, '引用的文件章节不存在')
     if (q.assetIds !== undefined) array(q.assetIds, `${p}.assetIds`).forEach((id, i) => { if (!assetIds.has(String(id))) fail(`${p}.assetIds[${i}]`, '引用的图片不存在') })
     let aiFields: unknown[] = []
@@ -119,7 +120,9 @@ export function parseImportFile(input: string, bankId: string, zip = false): Par
       text(ai.note, `${p}.provenance.ai.note`, 2000, !aiFields.length)
     }
     const aiExplanation = aiFields.includes('explanation')
-    if (type === 'READING') {
+    if (type === 'MARKDOWN') {
+      if (aiExplanation || (q.explanation !== undefined && q.explanation !== '')) fail(`${p}.explanation`, 'Markdown 文档不填写解析')
+    } else if (type === 'READING') {
       if (aiExplanation || q.explanation !== undefined) text(q.explanation, `${p}.explanation`, 10000, !aiExplanation)
       array(q.subQuestions, `${p}.subQuestions`, 1).forEach((sub, i) => check(sub, `${p}.subQuestions[${i}]`, true))
     } else {
@@ -162,13 +165,21 @@ export function parseImportFile(input: string, bankId: string, zip = false): Par
 export function mapImportFile(file: ParsedQuestionFile, chapters: Record<string, string>, assets: Record<string, string>, chapterOverride?: string, preview = false): CreateQuestionInput[] {
   if (!file.document) return file.questions.map(q => ({ ...q, chapterId: chapterOverride ?? q.chapterId }))
   const mapAssets = (ids: string[] = []) => ids.flatMap(id => {
-    if (assets[id]) return [assets[id]]
+    if (Object.hasOwn(assets, id) && assets[id]) return [assets[id]]
     if (preview) return []
     return fail(`assets.${id}`, '请先选择并上传对应图片')
   })
   return file.questions.map(q => {
     const chapterId = chapterOverride ?? (q.chapterId ? chapters[q.chapterId] : undefined)
     if (q.chapterId && !chapterId && !preview) fail(`chapters.${q.chapterId}`, '请先为文件中的章节选择对应的题库章节')
+    if (q.type === 'MARKDOWN') {
+      const ids = new Set(q.assetIds)
+      const stem = rewriteInlineImages(q.stem, 'DOCUMENT', id => {
+        ids.add(id)
+        return mapAssets([id])[0] ?? id
+      })
+      return { ...q, stem, chapterId, assetIds: mapAssets([...ids]) }
+    }
     return { ...q, chapterId, assetIds: mapAssets(q.assetIds), subQuestions: q.subQuestions?.map(sub => ({ ...sub, assetIds: mapAssets(sub.assetIds) })) }
   })
 }

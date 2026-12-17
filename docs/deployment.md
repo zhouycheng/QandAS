@@ -32,6 +32,8 @@ Actions 完成完整测试后，经 Tailscale 和受限 SSH 提交固定源码 S
 6. 全新安装时，在管理员交互终端中，使用当前 `BACKEND_IMAGE`、`WEB_IMAGE`、`REVISION` 调用应用 Compose 的 `run --rm -it api bootstrap` 创建首管。凭据只保存在密码管理器或仓库外私有文件中。
 7. 小程序扩展配置 `apiBaseUrl` 设为 `https://qanda.api.zhoust.cn/api/v1`，通过官方 npm 构建同步运行配置，并在微信后台配置相应网络能力的合法域名 `https://qanda.api.zhoust.cn`。微信上传、审核和发布独立执行。
 
+启用 Markdown 文档前，先用新版本运行 `schema-init`。已有数据库会执行 `005-markdown-document`，扩展题型与已读状态约束，并给历史练习的文档数填入 0。
+
 主机无法访问 Docker Hub 时，可临时设置仓库变量 `QANDA_PREPARE_INFRA=true`，手动部署的验证产物会额外包含官方 Linux/amd64 基础镜像归档。管理员下载该次 artifact，核对 SHA-256 后，通过 Tailscale SSH 将归档传给主机的 `sudo docker load`，再继续安装。完成后删除此变量，避免后续发布重复生成大归档。此步骤使用管理员已有的 SSH 权限，不增加 CI 账号的 Docker 权限。
 
 Actions runner 使用 GitHub 托管环境。服务器上的 Compose、脚本和配置均由 root 管理。`qanda-deploy` 负责发布、回滚和发布状态；`qanda-debug` 负责题小搭应用容器的状态、日志、Shell 和重启，权限通过受限入口校验。

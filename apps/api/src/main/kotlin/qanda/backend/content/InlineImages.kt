@@ -44,7 +44,7 @@ object InlineImages {
     }
 
     fun mapFields(node: ObjectNode, resolve: (String) -> String) {
-        if (node.path("contentFormat").asText()!="MARKDOWN") return
+        if (node.path("contentFormat").asText()!="MARKDOWN" && node.path("type").asText()!="MARKDOWN") return
         fun mapped(text: String) = rewrite(text) { alt,id -> "![$alt](asset:${resolve(id)})" }
         for (key in listOf("stem","passage","explanation","referenceAnswer"))
             if (node.path(key).isTextual) node.put(key,mapped(node[key].asText()))

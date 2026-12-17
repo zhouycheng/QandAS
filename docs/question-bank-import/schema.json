@@ -250,12 +250,13 @@
             "TRUE_FALSE",
             "FILL_BLANK",
             "SHORT_ANSWER",
-            "READING"
+            "READING",
+            "MARKDOWN"
           ]
         },
         "stem": {
           "type": "string",
-          "maxLength": 10000
+          "maxLength": 40000
         },
         "explanation": {
           "type": "string",
@@ -381,7 +382,7 @@
                 "properties": {
                   "type": {
                     "not": {
-                      "const": "READING"
+                      "enum": ["READING", "MARKDOWN"]
                     }
                   }
                 },
@@ -399,7 +400,7 @@
             "PLAIN_TEXT",
             "MARKDOWN"
           ],
-          "default": "PLAIN_TEXT"
+          "description": "Markdown 文档默认 MARKDOWN，其他题型默认 PLAIN_TEXT"
         },
         "presentation": {
           "enum": [
@@ -423,6 +424,19 @@
       },
       "allOf": [
         {
+          "if": { "properties": { "type": { "const": "MARKDOWN" } } },
+          "then": {
+            "properties": {
+              "stem": { "pattern": "\\S" },
+              "contentFormat": { "const": "MARKDOWN" },
+              "presentation": { "const": "STANDARD" },
+              "explanation": { "const": "" },
+              "codeLanguage": { "type": "null" }
+            }
+          },
+          "else": { "properties": { "stem": { "maxLength": 10000 } } }
+        },
+        {
           "if": {
             "properties": {
               "type": {
@@ -437,9 +451,8 @@
             ]
           },
           "else": {
-            "required": [
-              "explanation"
-            ],
+            "if": { "properties": { "type": { "not": { "const": "MARKDOWN" } } } },
+            "then": { "required": ["explanation"] },
             "properties": {
               "stem": {
                 "minLength": 1

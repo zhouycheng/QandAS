@@ -61,6 +61,22 @@ describe('portable question bank v1.0', () => {
     doc.assets[0].path = 'assets/../secret.png'
     expect(() => parse(doc)).toThrow('$.assets[0].path')
   })
+  it('文档导入保留代码中的图片语法，仅映射正文中的插图', () => {
+    const doc = document() as unknown as Record<string, any>
+    doc.assets = [{ id: 'figure', path: 'assets/images/figure.png', sourceRefs: [{ sourceId: 'notes', location: '图 1' }] }]
+    const stem = '![示意图](asset:figure)\n\n`![示例](asset:figure)`'
+    doc.questions = [{ id: doc.questions[0].id, type: 'MARKDOWN', stem, provenance: {
+      origin: 'authored', sourceRefs: doc.assets[0].sourceRefs, ai: { fields: [], note: '' },
+    } }]
+    expect(parseImportFile(JSON.stringify(doc), 'bank', true).document?.questions[0].stem).toBe(stem)
+    const parsed = parse(doc)
+    expect(() => mapImportFile(parsed, {}, {})).toThrow('assets.figure')
+    expect(mapImportFile(parsed, {}, { figure: 'server-id' })[0]).toMatchObject({
+      stem: '![示意图](asset:server-id)\n\n`![示例](asset:figure)`', assetIds: ['server-id'], contentFormat: 'MARKDOWN',
+    })
+    doc.assets = []
+    expect(() => parse(doc)).toThrow('正文引用的图片不存在')
+  })
   it.each([
     ['version', (d: any) => { d.version = '2.0' }, '$.version'],
     ['duplicate', (d: any) => { d.questions[1].id = d.questions[0].id }, '$.questions[1].id'],

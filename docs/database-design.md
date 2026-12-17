@@ -597,7 +597,7 @@
 | `practice_item_answer_blanks_check` | `CHECK (((answer_blanks IS NULL) OR (jsonb_typeof((answer_blanks)::jsonb) = 'array'::text)))` |
 | `practice_item_id_revision_id_key` | `UNIQUE (id, revision_id)` |
 | `practice_item_material_revision_id_fkey` | `FOREIGN KEY (material_revision_id) REFERENCES question_revision(id)` |
-| `practice_item_outcome_check` | `CHECK (((outcome)::text = ANY ((ARRAY['CORRECT'::character varying, 'WRONG'::character varying, 'UNANSWERED'::character varying, 'SELF_RATED'::character varying])::text[])))` |
+| `practice_item_outcome_check` | `CHECK (((outcome)::text = ANY ((ARRAY['CORRECT'::character varying, 'WRONG'::character varying, 'UNANSWERED'::character varying, 'SELF_RATED'::character varying, 'READ'::character varying])::text[])))` |
 | `practice_item_pkey` | `PRIMARY KEY (id)` |
 | `practice_item_position_check` | `CHECK (("position" >= 0))` |
 | `practice_item_question_id_revision_id_fkey` | `FOREIGN KEY (question_id, revision_id) REFERENCES question_revision(question_id, id)` |
@@ -643,21 +643,23 @@
 | `wrong_count` | `integer` | 否 | — |
 | `unanswered_count` | `integer` | 否 | — |
 | `short_answer_count` | `integer` | 否 | — |
+| `document_count` | `integer` | 否 | `0` |
 | `duration_seconds` | `integer` | 否 | — |
 | `created_at` | `timestamp with time zone` | 否 | `now()` |
 
 | 约束 | 定义 |
 | --- | --- |
 | `practice_result_check` | `CHECK ((objective_count = ((correct_count + wrong_count) + unanswered_count)))` |
-| `practice_result_check1` | `CHECK ((total_count = (objective_count + short_answer_count)))` |
-| `practice_result_check2` | `CHECK (((correct_count >= 0) AND (wrong_count >= 0) AND (unanswered_count >= 0) AND (short_answer_count >= 0)))` |
-| `practice_result_check3` | `CHECK (((answered_count >= (correct_count + wrong_count)) AND (answered_count <= (total_count - unanswered_count))))` |
+| `practice_result_check1` | `CHECK (((correct_count >= 0) AND (wrong_count >= 0) AND (unanswered_count >= 0) AND (short_answer_count >= 0)))` |
+| `practice_result_check2` | `CHECK (((answered_count >= (correct_count + wrong_count)) AND (answered_count <= (total_count - unanswered_count))))` |
+| `practice_result_document_count_check` | `CHECK ((document_count >= 0))` |
 | `practice_result_duration_seconds_check` | `CHECK ((duration_seconds >= 0))` |
 | `practice_result_pkey` | `PRIMARY KEY (id)` |
 | `practice_result_result_source_check` | `CHECK (result_source = 'CLIENT')` |
 | `practice_result_session_id_fkey` | `FOREIGN KEY (session_id) REFERENCES practice_session(id)` |
 | `practice_result_session_id_key` | `UNIQUE (session_id)` |
 | `practice_result_total_count_check` | `CHECK ((total_count > 0))` |
+| `practice_result_type_totals` | `CHECK ((total_count = ((objective_count + short_answer_count) + document_count)))` |
 
 ### `practice_session`
 
@@ -893,7 +895,7 @@
 | `question_revision_question_id_id_key` | `UNIQUE (question_id, id)` |
 | `question_revision_question_id_revision_number_key` | `UNIQUE (question_id, revision_number)` |
 | `question_revision_revision_number_check` | `CHECK ((revision_number > 0))` |
-| `question_revision_type_check` | `CHECK (((type)::text = ANY ((ARRAY['SINGLE_CHOICE'::character varying, 'MULTIPLE_CHOICE'::character varying, 'TRUE_FALSE'::character varying, 'FILL_BLANK'::character varying, 'SHORT_ANSWER'::character varying, 'READING'::character varying])::text[])))` |
+| `question_revision_type_check` | `CHECK (((type)::text = ANY ((ARRAY['SINGLE_CHOICE'::character varying, 'MULTIPLE_CHOICE'::character varying, 'TRUE_FALSE'::character varying, 'FILL_BLANK'::character varying, 'SHORT_ANSWER'::character varying, 'READING'::character varying, 'MARKDOWN'::character varying])::text[])))` |
 
 其他索引：
 

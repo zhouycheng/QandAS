@@ -24,7 +24,7 @@ class SearchController(private val sql: SearchMapper,private val directory: Cata
         val term=keyword.trim();if(term.isEmpty() || term.length>100) invalid("/keyword")
         val kinds=kind?.split(",")?.distinct()
         if(kinds!=null && kinds.any { it !in setOf("SUBJECT","BANK","CHAPTER","QUESTION") }) invalid("/kind")
-        if(questionType!=null && questionType !in setOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING")) invalid("/questionType")
+        if(questionType!=null && questionType !in setOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING","MARKDOWN")) invalid("/questionType")
         val p=PageSpec(page,pageSize)
         return Page(sql.search(term,kinds,questionType,filter,p.offset,p.pageSize),sql.count(term,kinds,questionType,filter),p.page,p.pageSize)
     }

@@ -69,6 +69,7 @@ class PracticeResult {
     var wrongCount: Int = 0
     var unansweredCount: Int = 0
     var shortAnswerCount: Int = 0
+    var documentCount: Int = 0
     var durationSeconds: Int = 0
     var createdAt: Instant = Instant.now()
 }

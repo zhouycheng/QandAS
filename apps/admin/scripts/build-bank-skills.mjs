@@ -28,7 +28,7 @@ files[author + '/references/content.md'] = await readFile(new URL('.agents/skill
 files[author + '/references/explanations.md'] = await readFile(new URL('.agents/skills/' + author + '/references/explanations.md', root))
 await includeDirectory(author + '/references/writing')
 await includeDirectory(operator + '/references')
-for (const name of ['schema.json', 'examples/six-types.json']) {
+for (const name of ['schema.json', 'examples/six-types.json', 'examples/markdown-document.json']) {
   files[author + '/' + name] = await readFile(new URL('docs/question-bank-import/' + name, root))
 }
 files[author + '/scripts/validate.cjs'] = validator.outputFiles[0].contents

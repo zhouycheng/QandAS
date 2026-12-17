@@ -265,6 +265,7 @@
 .bw-question-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .bw-question-filters > .arco-input-group-wrapper { flex: 1 1 180px; min-width: 140px; }
 .bw-question-filters > .arco-select { width: 104px; }
+.bw-question-filters > .arco-select.bw-type-filter { width: 156px; }
 .bw-question-stem { display: flex; flex-direction: column; gap: 3px; max-width: 100%; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .bw-question-stem strong { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: #455e7f; font-size: 13px; font-weight: 400; line-height: 1.8; overflow-wrap: anywhere; }
 .bw-question-stem:hover strong { color: var(--primary); }

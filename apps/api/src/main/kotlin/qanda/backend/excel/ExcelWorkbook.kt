@@ -77,7 +77,7 @@ object ExcelWorkbook {
             val style=book.createCellStyle().apply { fillForegroundColor=IndexedColors.DARK_TEAL.index;fillPattern=FillPatternType.SOLID_FOREGROUND;setFont(book.createFont().apply { bold=true;color=IndexedColors.WHITE.index }) }
             val text=book.createCellStyle().apply { dataFormat=book.createDataFormat().getFormat("@");wrapText=true;verticalAlignment=VerticalAlignment.TOP }
             val info=book.createSheet("填写说明")
-            listOf("题小搭 Excel 1.0 · $kind","文件编号",document.path("fileId").asText(UUID.randomUUID().toString()),"只新增；冲突记录请修正后导入。编号必须保持稳定。","用户：邮箱、昵称必填；状态 ACTIVE / DISABLED；注册时间使用 ISO 8601（包含时区）。","题型：SINGLE_CHOICE / MULTIPLE_CHOICE / TRUE_FALSE / FILL_BLANK / SHORT_ANSWER / READING。","多选标准选项用逗号分隔，例如 A,C；判断答案 true / false。","阅读小题填写题组编号；填空答案每行一个候选，空位编号从 1 开始。","正文格式 MARKDOWN / PLAIN_TEXT；展示方式 STANDARD / CONCEPT / CODE_ANALYSIS。","长文本按工作表、记录编号、字段和片段序号原样拼接；普通单元格保持空白。","图片在附件表填写相对文件路径，并随 Excel 提交原始文件。","示例：题目 Q1 / SINGLE_CHOICE / 题干示例 / 标准选项 A；在选项表填写 Q1、A、选项内容。")
+            listOf("题小搭 Excel 1.0 · $kind","文件编号",document.path("fileId").asText(UUID.randomUUID().toString()),"只新增；冲突记录请修正后导入。编号必须保持稳定。","用户：邮箱、昵称必填；状态 ACTIVE / DISABLED；注册时间使用 ISO 8601（包含时区）。","题型：SINGLE_CHOICE / MULTIPLE_CHOICE / TRUE_FALSE / FILL_BLANK / SHORT_ANSWER / READING / MARKDOWN。文档正文填在题干列，无需答案和解析。","多选标准选项用逗号分隔，例如 A,C；判断答案 true / false。","阅读小题填写题组编号；填空答案每行一个候选，空位编号从 1 开始。","正文格式 MARKDOWN / PLAIN_TEXT；展示方式 STANDARD / CONCEPT / CODE_ANALYSIS。","长文本按工作表、记录编号、字段和片段序号原样拼接；普通单元格保持空白。","图片在附件表填写相对文件路径，并随 Excel 提交原始文件。","示例：题目 Q1 / SINGLE_CHOICE / 题干示例 / 标准选项 A；在选项表填写 Q1、A、选项内容。")
                 .forEachIndexed { i,v -> info.createRow(i).createCell(0).apply { setCellValue(v);cellStyle=text } }
             info.setColumnWidth(0,120*256)
             tables.forEach { (name,rows) ->
@@ -85,7 +85,7 @@ object ExcelWorkbook {
                 columns.values.forEachIndexed { i,title -> val header=sheet.getRow(0) ?: sheet.createRow(0);header.createCell(i).apply { setCellValue(title);cellStyle=style };sheet.setColumnWidth(i,if(i==0) 24*256 else 30*256);sheet.setDefaultColumnStyle(i,text) }
                 rows.forEachIndexed { index,r -> val line=sheet.createRow(index+1);columns.keys.forEachIndexed { i,key -> line.createCell(i,CellType.STRING).apply { setCellValue(r.path(key).asText(""));cellStyle=text } } }
                 sheet.createFreezePane(0,1);sheet.setAutoFilter(CellRangeAddress(0,maxOf(1,rows.size),0,columns.size-1))
-                listOf("status" to (if(name=="用户") arrayOf("ACTIVE","DISABLED") else arrayOf("ACTIVE","INACTIVE")),"type" to arrayOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING")).forEach { (key,choices) ->
+                listOf("status" to (if(name=="用户") arrayOf("ACTIVE","DISABLED") else arrayOf("ACTIVE","INACTIVE")),"type" to arrayOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING","MARKDOWN")).forEach { (key,choices) ->
                     val column=columns.keys.indexOf(key);if(column>=0) sheet.addValidationData(sheet.dataValidationHelper.createValidation(sheet.dataValidationHelper.createExplicitListConstraint(choices),org.apache.poi.ss.util.CellRangeAddressList(1,10000,column,column)))
                 }
             }
@@ -166,7 +166,7 @@ object ExcelWorkbook {
                 referenced(r).withArray("assetIds").add(id);out.withArray("assets").add(r)
             }
             val roots=out.putArray("questions")
-            rows.forEach { r -> val parent=r.path("parent").asText();if(parent.isEmpty()) roots.add(r) else { val owner=questions[parent] ?: error("阅读题组不存在");require(owner.path("type").asText()=="READING" && r.path("type").asText()!="READING" && owner.path("parent").asText().isEmpty()) { "阅读题组关系无效" };owner.withArray("subQuestions").add(r) };r.remove("parent") }
+            rows.forEach { r -> val parent=r.path("parent").asText();if(parent.isEmpty()) roots.add(r) else { val owner=questions[parent] ?: error("阅读题组不存在");require(owner.path("type").asText()=="READING" && r.path("type").asText() !in setOf("READING","MARKDOWN") && owner.path("parent").asText().isEmpty()) { "阅读题组关系无效" };owner.withArray("subQuestions").add(r) };r.remove("parent") }
             return out
         }
     }

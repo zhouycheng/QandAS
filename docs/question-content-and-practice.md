@@ -1,18 +1,32 @@
 # 题型、答题交互与 Markdown 实现
 
-管理端、API 和小程序使用同一内容属性、客观计分口径和答案显示规则。后端与 API 继续使用 v1.0；便携题库文件继续使用 [导入协议 v1.0](question-bank-import.md)。
+管理端、API、网页答题端和微信小程序使用同一内容属性、客观计分口径和答案显示规则。后端与 API 继续使用 v1.0；便携题库文件继续使用 [导入协议 v1.0](question-bank-import.md)。
 
 ## 内容与修订
 
 | 属性 | 值与组合 |
 | --- | --- |
-| `contentFormat` | `PLAIN_TEXT`、`MARKDOWN`；缺省按纯文本，新建模板显式使用 Markdown |
+| `contentFormat` | 独立文档固定为 `MARKDOWN`，其他题型缺省为 `PLAIN_TEXT`，新建模板显式使用 Markdown |
 | `presentation` | `STANDARD`；`CONCEPT`、`CODE_ANALYSIS` 配合填空或简答 |
 | 代码语言 | 在 Markdown 代码围栏中指定，如 `javascript`、`python` |
 
 作答类型保留单选、多选、判断、填空、简答和阅读题组。展示属性存入现有 `content_data` 修订 JSON，并传到详情、阅读材料、练习与离线快照。编辑创建新修订；题型变更沿用新增题目规则。既有正式记录、绑定的修订和完整下载快照保留原值。
 
 代码题展示完整程序，让学生填写运行结果，或说明程序的作用与思路。确定结果使用 `CODE_ANALYSIS + FILL_BLANK`，理解说明使用 `CODE_ANALYSIS + SHORT_ANSWER`。已有代码编写题的修订和练习快照保留；新建、编辑及导入统一使用上述形式，旧题可通过停用退出新练习。图片继续通过独立附件上传和 `assets` / `assetIds` 映射。
+
+## Markdown 文档
+
+管理员新建题目时选「Markdown 文档」，把源码粘贴到编辑区，按需插图并查看实时预览。保存后可按题型筛选、编辑、停用、导入或导出。每篇文档为一条独立的 `type=MARKDOWN` 记录，`stem` 原样保存非空源码（最多 40000 字），`contentFormat=MARKDOWN`，`presentation=STANDARD`。发布时无需解析。文档不能用作阅读题组的小题。
+
+三端使用同一套文档解析规则。渲染时指定 `DOCUMENT`，该值只用于解析器，不写入 API。支持标题、段落、分隔线、引用、嵌套列表、任务列表、粗体、斜体、删除线、行内代码、缩进与围栏代码、表格及列对齐、脚注、定义列表、缩写、上下标、高亮、插入文本、表情短码、链接、文档内锚点和插图。公式使用 `$…$` 或 `$$…$$`，普通标识符和 `{{1}}` 等示例按字面展示。代码块保留原文。支持有限的无属性行内 HTML 排版标签，如 `<kbd>`、`<sup>`、`<br>`。不会执行脚本、样式或任意 HTML。
+
+上传图片使用 `![说明](asset:资源ID)`，随练习快照保存。图库里未在正文引用的图片会显示在文末。要彻底移除图片，请先删除正文中的引用，再从图库删除。外链图片使用 HTTPS，需联网，且受微信域名配置和图片站点访问权限影响。需要离线或长期保存的插图请使用上传功能。网页可打开外部链接，小程序点击复制链接。
+
+网页和微信小程序从文档的一至六级标题生成目录，按实际父子关系缩进。跳过某一级时不补空层，同名标题可以分别定位。空标题和代码示例中的标题不进入目录。阅读时顶部显示当前章节，点「目录」即可跳转，没有标题时隐藏目录入口。
+
+小程序在独立阅读区展示正文。点「A−」「A＋」可在五档字号间调整，默认沿用答题偏好，本次调整不改全局设置。长文右上角的百分比表示滚动位置，点击可回到顶部。调整字号或在同一练习页面切篇后返回时，按文档修订、章节和章节内的相对位置恢复阅读。滚动位置只保留在当前页面，不跨设备同步。
+
+每篇文档占一个学习位置。进入文档即记录已读，未访问的文档保留未读。进度同步使用空答案 `answer=null` 和 `confirmed=true`、`outcome=READ`。未读时 `confirmed=false`，结果值在练习中为空，交卷后为 `UNANSWERED`。文档计入总量，已读计入完成量，均不进入客观题和简答题的分母。整卷仅含文档时显示阅读进度，用时照常保存，得分和正确率为空。
 
 ## 判题与统计
 
@@ -42,7 +56,7 @@
 
 ## 渲染与编辑
 
-共享解析器使用 `markdown-it`：`html: false`、`breaks: true`、`linkify: false`、`typographer: false`。支持段落、换行、标题、强调、删除线、列表、引用、分隔线、行内和围栏代码、简单表格。小程序支持 `$…$` 行内公式和 `$$…$$` 独立公式，如 `$\frac{x_1}{\sqrt{2}}$`。旧题中的 `H_2O`、`x^2` 等写法自动排版。代码保留原文。
+普通题目和公告的解析器使用 `markdown-it`：`html: false`、`breaks: true`、`linkify: false`、`typographer: false`。支持段落、换行、标题、强调、删除线、列表、引用、分隔线、行内和围栏代码、简单表格。小程序支持 `$…$` 行内公式和 `$$…$$` 独立公式，如 `$\frac{x_1}{\sqrt{2}}$`。旧题中的 `H_2O`、`x^2` 等写法自动排版。代码保留原文。
 
 Prism 将代码转换成文本和标记节点，支持 C、C++、Java、Python、JavaScript、TypeScript、SQL、JSON、HTML、CSS、Bash；未知语言回退等宽原文。代码块显示语言、复制入口和横向滚动。HTML 保持文字；HTTPS 链接在管理端安全打开，在小程序复制。题库正文通过 `![说明](asset:资源ID)` 在对应位置显示插图。学生可轻点插图查看大图。
 
@@ -58,7 +72,8 @@ Prism 将代码转换成文本和标记节点，支持 C、C++、Java、Python�
 | --- | --- |
 | 解析安全、标题、语言、格式组合 | `npm --prefix packages/content-format test` |
 | 管理端内容、导入、预览、网关 | `pnpm --dir apps/admin test`、`pnpm --dir apps/admin build` |
-| 导入示例与图片映射 | `npm --prefix apps/admin run validate:bank -- docs/question-bank-import/examples/six-types.json docs/question-bank-import/examples/code-content.json docs/question-bank-import/examples/image-and-table.json` |
+| 网页阅读、混合练习、进度与回看 | `pnpm --dir apps/web test`、`pnpm --dir apps/web build` |
+| 导入示例与图片映射 | `npm --prefix apps/admin run validate:bank -- docs/question-bank-import/examples/six-types.json docs/question-bank-import/examples/code-content.json docs/question-bank-import/examples/markdown-document.json docs/question-bank-import/examples/image-and-table.json` |
 | 小程序完整回归与官方 WXML/WXSS 编译 | `npm --prefix apps/miniapp test` |
 | API 单元及独立 PostgreSQL/消息队列验收 | 在仓库根目录执行 `node apps/api/scripts/backend.mjs verify`，用 `QANDA_QUALITY_EVIDENCE_DIR` 将证据写入独立目录 |
 

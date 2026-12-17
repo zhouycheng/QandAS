@@ -16,7 +16,7 @@
       "id": "figure",
       "name": "每周离线备份流程图",
       "kind": "image",
-      "uri": "assets/backup-flow.png"
+      "uri": "assets/images/backup-flow.png"
     }
   ],
   "chapters": [
@@ -28,7 +28,7 @@
   "assets": [
     {
       "id": "backup-flow",
-      "path": "assets/backup-flow.png",
+      "path": "assets/images/backup-flow.png",
       "sourceRefs": [
         {
           "sourceId": "figure",
@@ -39,7 +39,7 @@
   ],
   "questions": [
     {
-      "id": "byte",
+      "id": "9e486a4d-e94c-55ac-a1c7-f36c35c7c16e",
       "chapterId": "applications",
       "type": "SINGLE_CHOICE",
       "stem": "一个字节通常包含多少位？",
@@ -76,7 +76,7 @@
       "presentation": "STANDARD"
     },
     {
-      "id": "digits",
+      "id": "efec5552-6766-585c-83e6-e0916284e691",
       "chapterId": "applications",
       "type": "TRUE_FALSE",
       "stem": "二进制只使用 0 和 1 两个数码。",
@@ -101,7 +101,7 @@
       "presentation": "STANDARD"
     },
     {
-      "id": "figure-destination",
+      "id": "fca78c9a-0f6d-505d-91c8-b214aafc5270",
       "chapterId": "applications",
       "type": "SINGLE_CHOICE",
       "stem": "根据附图，学习笔记每周被复制到哪个设备？",
