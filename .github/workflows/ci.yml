@@ -68,6 +68,7 @@ jobs:
           pnpm --dir apps/mcp test
       - name: Verify mini program logic
         if: inputs.scope != 'backend' && inputs.scope != 'frontend'
+        shell: bash
         run: |
           npm --prefix apps/miniapp ci
           npm --prefix apps/miniapp test | tee "$RUNNER_TEMP/miniapp.log"
