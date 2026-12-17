@@ -6,6 +6,12 @@ const { gradeBlanks } = require('../miniprogram/utils/fill-blank.js')
 const item = { itemId: 'i', question: { id: 'q', type: 'FILL_BLANK', stem: '{{1}} 和 {{2}}', blankCount: 2, material: { id: 'r', revisionId: 'r1', passage: '阅读材料\n第二行', assetIds: [] } } }
 const grading = { itemId: 'i', blanks: [{ answers: ['HTTP', '超文本传输协议'] }, { answers: ['GET'] }], blankMatch: { trimWhitespace: true, ignoreCase: true }, explanation: '确认后显示' }
 const q = mapQuestion(item, grading)
+const memorizing = new PracticeSession({ quiz: { questions: [q], bankId: 'b' }, mode: 'view' })
+memorizing.reset()
+assert.deepEqual(memorizing.getViewData().blankInputs.map(slot => slot.value), ['HTTP', 'GET'])
+memorizing.showQuestionAtIndex(0)
+assert.equal(memorizing.getViewData().blankInputs[0].value, 'HTTP', '背题时空位只展示一项写法')
+assert.match(memorizing.getViewData().currentCorrectAnswerText, /HTTP \/ 超文本传输协议/, '正确答案仍完整列出所有写法')
 assert(gradeBlanks(q, [' http ', 'get']))
 assert(!gradeBlanks(q, ['http', 'POST']))
 assert(!gradeBlanks({ ...q, blankMatch: { trimWhitespace: false, ignoreCase: false } }, [' http ', 'GET']))

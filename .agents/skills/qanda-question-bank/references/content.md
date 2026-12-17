@@ -21,6 +21,7 @@ Read the bundled schema and six-type example before composing questions. Apply t
 | `FILL_BLANK` | Markers `{{1}}` through `{{n}}` once each, accepted answers for every blank, and explicit case/whitespace matching settings. |
 | `SHORT_ANSWER` | A reference answer and at most 30 optional scoring points; subjective responses are unscored. |
 | `READING` | Complete material and ordered children using the first five types. Keep globally unique question/child IDs within a file and inherit the parent's chapter. |
+| `MARKDOWN` | A standalone study document. Put nonblank Markdown source in `stem` (up to 40,000 UTF-16 code units). Use `contentFormat=MARKDOWN` and `presentation=STANDARD`. Preserve whitespace and inline asset references. Omit answers, options, explanation and children. Never attach it as a reading child. |
 
 Use `contentFormat=MARKDOWN` and an explicit `presentation` for new questions and reading parents. `STANDARD` is the ordinary presentation; `CONCEPT` and `CODE_ANALYSIS` require `FILL_BLANK` or `SHORT_ANSWER`. Keep existing plain-text content identifiable as `PLAIN_TEXT`.
 

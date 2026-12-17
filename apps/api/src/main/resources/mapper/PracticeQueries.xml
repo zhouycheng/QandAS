@@ -9,7 +9,7 @@
     <if test="scope.selectionKind == 'WRONG' and scope.collectionChip != 'subjective' and scope.questionIds.size == 0">AND EXISTS(SELECT 1 FROM totals t WHERE t.question_id=q.id AND t.wrong_count>0)</if>
     <if test="scope.collectionChip == 'repeat'">AND EXISTS(SELECT 1 FROM totals t WHERE t.question_id=q.id AND t.wrong_count &gt;= 2)</if>
     <if test="scope.collectionChip == 'recent'">AND EXISTS(SELECT 1 FROM facts f WHERE f.question_id=q.id AND f.rn=1 AND f.submitted_at &gt;= now()-interval '7 days')</if>
-    <if test="scope.collectionChip == 'pending' or scope.collectionChip == 'practiced'">AND <if test="scope.collectionChip == 'pending'">NOT</if> EXISTS(SELECT 1 FROM practice_item i JOIN practice_session ps ON ps.id=i.session_id WHERE i.question_id=q.id AND ps.user_id=#{userId} AND (ps.status='SUBMITTED' OR (ps.feedback='IMMEDIATE' AND i.confirmed AND i.outcome IN ('CORRECT','WRONG'))) AND i.outcome IN ('CORRECT','WRONG','SELF_RATED'))</if>
+    <if test="scope.collectionChip == 'pending' or scope.collectionChip == 'practiced'">AND <if test="scope.collectionChip == 'pending'">NOT</if> EXISTS(SELECT 1 FROM practice_item i JOIN practice_session ps ON ps.id=i.session_id WHERE i.question_id=q.id AND ps.user_id=#{userId} AND (ps.status='SUBMITTED' OR (ps.feedback='IMMEDIATE' AND i.confirmed AND i.outcome IN ('CORRECT','WRONG'))) AND i.outcome IN ('CORRECT','WRONG','SELF_RATED','READ'))</if>
   </sql>
   <sql id="groupId"><choose><when test="scope.selectionKind == 'NORMAL'">coalesce(q.reading_parent_id,q.id)</when><otherwise>q.id</otherwise></choose></sql>
   <sql id="groupIds"><foreach collection="groupIds" item="id" open="(" close=")" separator=",">#{id}</foreach></sql>

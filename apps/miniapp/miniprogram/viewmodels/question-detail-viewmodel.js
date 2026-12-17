@@ -18,6 +18,8 @@ function createNullStorage() {
 function getInitialQuestionDetailData() {
     return {
         ready: false,
+        revisionId: '',
+        documentBookmark: null,
         emptyText: '',
         questionId: '',
         subjectName: '',
@@ -97,8 +99,8 @@ class QuestionDetailViewModel {
         }
         const question = entry.question;
         this.feedbackQuestion = { id: question.id, revisionId: question.revisionId };
-        const answer = onlineContext ? onlineContext.answer : null;
-        const reveal = onlineContext ? onlineContext.reveal && !!this.loadedGrading : normalizedOptions.latest === '1' && this.latestQuestion === question;
+        const answer = !question.isDocument && onlineContext ? onlineContext.answer : null;
+        const reveal = !question.isDocument && (onlineContext ? onlineContext.reveal && !!this.loadedGrading : normalizedOptions.latest === '1' && this.latestQuestion === question);
         const favoriteIds = typeof this.repository.getFavoriteIds === 'function'
             ? this.repository.getFavoriteIds(this.repository.getFavorites(this.storage))
             : [];
@@ -108,10 +110,11 @@ class QuestionDetailViewModel {
                 ready: true,
                 emptyText: '',
                 questionId: question.id,
+                revisionId: question.revisionId || '',
                 subjectName: entry.subjectName || '',
                 bankName: entry.bankName || '',
                 typeText: question.typeText || '',
-                contentFormat: question.contentFormat || 'PLAIN_TEXT',
+                contentFormat: question.isDocument ? 'DOCUMENT' : question.contentFormat || 'PLAIN_TEXT',
                 presentation: question.presentation || 'STANDARD',
                 codeLanguage: question.codeLanguage || 'text',
                 isShortAnswer: !!question.isShortAnswer,
@@ -162,7 +165,7 @@ class QuestionDetailViewModel {
     release() { this.answerEpoch = (this.answerEpoch || 0) + 1; this.loadedGrading = null; this.latestQuestion = null; }
     async loadContextAnswers(options, epoch) {
         const context = this.onlineContext(decodeOptionValue(options.sessionId), decodeOptionValue(options.id));
-        if (!context || !context.reveal) { this.loadedGrading = null; return; }
+        if (!context || context.question.isDocument || !context.reveal) { this.loadedGrading = null; return; }
         const trial = require('../repositories/trial-practice.js').get(this.storage, decodeOptionValue(options.sessionId));
         const runtime = require('../repositories/online-practice.js').current();
         const snapshot = trial || runtime && runtime.get(decodeOptionValue(options.sessionId));

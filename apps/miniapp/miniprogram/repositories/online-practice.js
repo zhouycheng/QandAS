@@ -461,7 +461,8 @@ class OnlinePractice {
     // 设备切换或 writer 已释放时仍保存本机草稿，由后台同步队列决定何时续传，不阻断用户作答。
     snapshot.localState = state
     if ((snapshot.status === 'SUBMITTED' && snapshot.result || snapshot.finishIntent)) { this.put(snapshot.id, snapshot); return { ok: true, unchanged: true } }
-    const items = client.progress(session, snapshot)
+    // 本机可能已生成成绩，但普通保存仍需保留未读文档的空状态，只有 FINISH 能提交 UNANSWERED。
+    const items = client.progress(session, snapshot, false)
     const previous = snapshot.immediateFacts || []
     const previousById = new Map(previous.map(item => [item.itemId, item]))
     if (snapshot.feedback === 'IMMEDIATE') snapshot.immediateFacts = items.filter(item => item.confirmed && ['CORRECT', 'WRONG'].includes(item.outcome)).map(item => ({ itemId: item.itemId, outcome: item.outcome, confirmedAt: (previousById.get(item.itemId) || {}).confirmedAt || new Date().toISOString() }))

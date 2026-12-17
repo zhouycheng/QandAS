@@ -1,33 +1,41 @@
 <template name="inlineParts">
       <block wx:for="{{parts}}" wx:for-item="part" wx:key="index">
-        <view wx:if="{{part.blankIndex !== undefined}}" class="blank-wrap">
-          <text class="blank-measure" aria-hidden="true">{{measured[part.blankIndex] == null ? part.value : measured[part.blankIndex]}}</text>
-          <input id="rich-blank-{{part.blankIndex}}" class="rich-blank" value="{{part.value}}" disabled="{{disabled}}" adjust-position="{{!managedKeyboard}}" maxlength="500" data-index="{{part.blankIndex}}" data-no-swipe="true" aria-label="填写空白处" bindinput="inputBlank" bindfocus="focusBlank" bindblur="blurBlank" bindkeyboardheightchange="keyboardHeight" />
+        <view wx:if="{{part.blankIndex !== undefined}}" class="blank-group {{disabled ? 'blank-locked' : ''}}">
+          <text wx:if="{{part.prefix}}" class="blank-prefix" selectable>{{part.prefix}}</text>
+          <view class="blank-wrap">
+            <text class="blank-measure" aria-hidden="{{!disabled}}" selectable="{{disabled}}">{{measured[part.blankIndex] == null ? part.value : measured[part.blankIndex]}}</text>
+            <input id="rich-blank-{{part.blankIndex}}" class="rich-blank" value="{{part.value}}" disabled="{{disabled}}" adjust-position="{{!managedKeyboard}}" maxlength="500" data-index="{{part.blankIndex}}" data-no-swipe="true" aria-label="填写第{{part.blankIndex + 1}}空" bindinput="inputBlank" bindfocus="focusBlank" bindblur="blurBlank" bindkeyboardheightchange="keyboardHeight" />
+          </view>
+          <text wx:if="{{part.suffix}}" class="blank-suffix" selectable>{{part.suffix}}</text>
         </view>
-        <view wx:elif="{{part.break}}" class="rich-break" />
+        <view wx:elif="{{part.break}}" class="rich-break {{part.prompt ? 'blank-prompt-break' : ''}}" />
+        <!-- 微信的 user-select 会把整段文字作为一个排版单元。填空题使用可跨行的 selectable。 -->
+        <text wx:elif="{{part.text !== undefined && fill}}" class="rich-prose" selectable>{{part.text}}</text>
+        <text wx:elif="{{part.text !== undefined}}" user-select>{{part.text}}</text>
         <math-formula wx:elif="{{part.tex}}" class="{{part.display ? 'math-display' : 'math-inline'}}" tex="{{part.tex}}" raw="{{part.raw}}" display="{{part.display}}" />
-        <bank-image class="inline-figure" wx:elif="{{part.assetId}}" asset-id="{{part.assetId}}" alt="{{part.alt}}" />
-        <rich-text wx:else class="rich-inline" nodes="{{part.nodes}}" />
+        <bank-image class="inline-figure" wx:elif="{{part.assetId || part.src}}" asset-id="{{part.assetId || ''}}" src="{{part.src || ''}}" alt="{{part.alt}}" />
+        <view wx:elif="{{part.href || part.title}}" class="inline-link" data-href="{{part.href}}" data-title="{{part.title}}" catchtap="activateLink" hover-class="copy-hover" hover-start-time="0" hover-stay-time="80"><rich-text nodes="{{part.nodes}}" /></view>
+        <rich-text wx:else class="rich-inline {{fill && part.nodes[0].name === 'code' ? 'blank-code' : ''}}" nodes="{{part.nodes}}" user-select />
       </block>
 </template>
-<view class="portal-theme rich-content" bindlongpress="selectText">
-  <block wx:for="{{blocks}}" wx:key="index">
-    <view wx:if="{{item.tag === 'pre'}}" class="rich-code" catchtouchstart="noop">
+<view class="portal-theme rich-content {{format === 'DOCUMENT' ? 'rich-document' : (blanks ? 'rich-blanks' : '')}}" bindlongpress="selectText">
+  <view wx:for="{{blocks}}" wx:key="index" id="rich-block-{{index}}" class="{{item.heading ? 'rich-section' : ''}} {{index === 0 ? 'rich-first' : ''}}">
+    <view wx:if="{{item.tag === 'pre'}}" class="rich-code">
       <view class="code-bar"><text>{{item.language}}</text><button class="q-button q-button--text code-copy" size="mini" data-index="{{index}}" catchtap="copyCode" hover-class="q-button-hover" hover-start-time="0" hover-stay-time="80">复制</button></view>
-      <scroll-view scroll-x class="code-scroll"><rich-text nodes="{{item.nodes}}" user-select /></scroll-view>
+      <scroll-view scroll-x enhanced bounces="{{false}}" class="code-scroll" catchtouchend="noop"><rich-text nodes="{{item.nodes}}" user-select /></scroll-view>
     </view>
-    <scroll-view wx:elif="{{item.tag === 'table'}}" scroll-x class="table-scroll" catchtouchstart="noop">
+    <scroll-view wx:elif="{{item.tag === 'table'}}" scroll-x enhanced bounces="{{false}}" class="table-scroll" catchtouchend="noop">
       <view wx:if="{{item.rows}}" class="rich-fill-table">
         <view wx:for="{{item.rows}}" wx:for-item="row" wx:key="index" class="rich-fill-row">
-          <view wx:for="{{row.cells}}" wx:for-item="cell" wx:key="index" class="rich-fill-cell {{cell.header ? 'rich-fill-heading' : ''}}"><template is="inlineParts" data="{{parts: cell.parts, disabled, managedKeyboard, measured}}" /></view>
+          <view wx:for="{{row.cells}}" wx:for-item="cell" wx:key="index" style="text-align:{{cell.align}};" class="rich-fill-cell {{cell.header ? 'rich-fill-heading' : ''}}"><template is="inlineParts" data="{{parts: cell.parts, fill: !!blanks, disabled, managedKeyboard, measured}}" /></view>
         </view>
       </view>
       <rich-text wx:else nodes="{{item.nodes}}" user-select />
     </scroll-view>
-    <view wx:elif="{{item.parts}}" class="rich-fill-line {{item.quoted ? 'rich-quote' : ''}} {{item.heading ? 'rich-heading' : ''}}">
-      <text wx:if="{{item.marker}}">{{item.marker}} </text><template is="inlineParts" data="{{parts: item.parts, disabled, managedKeyboard, measured}}" />
+    <view wx:elif="{{item.parts}}" style="{{item.style}}" class="rich-fill-line {{item.prompts ? 'blank-prompts' : ''}} {{item.quoted ? 'rich-quote' : ''}} {{item.heading ? 'rich-heading' : ''}}">
+      <text wx:if="{{item.marker}}">{{item.marker}} </text><template is="inlineParts" data="{{parts: item.parts, fill: !!blanks, disabled, managedKeyboard, measured}}" />
     </view>
     <rich-text wx:else nodes="{{item.nodes}}" user-select />
-  </block>
-  <view wx:for="{{links}}" wx:key="*this" class="rich-link" data-index="{{index}}" catchtap="copyLink" catchtouchstart="noop" hover-class="copy-hover" hover-start-time="0" hover-stay-time="80">复制链接：{{item}}</view>
+  </view>
+  <view wx:for="{{links}}" wx:key="*this" class="rich-link" data-index="{{index}}" catchtap="copyLink" catchtouchend="noop" hover-class="copy-hover" hover-start-time="0" hover-stay-time="80">复制链接：{{item}}</view>
 </view>

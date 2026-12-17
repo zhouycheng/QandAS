@@ -170,7 +170,7 @@ abstract class PostgresFixture {
             if(!change.has("revisionId")) change.set<JsonNode>("revisionId",json.valueToTree(old["revisionId"]))
             if(!change.has("materialRevisionId")) change.set<JsonNode>("materialRevisionId",json.valueToTree(old["materialRevisionId"]))
             val answer=change["answer"]?.takeUnless { it.isNull }?.let { json.treeToValue(it,qanda.backend.practice.AnswerInput::class.java) }
-            if(finish) change.put("confirmed",qanda.backend.practice.Grading.hasInput(answer))
+            if(finish && q.type!="MARKDOWN") change.put("confirmed",qanda.backend.practice.Grading.hasInput(answer))
             if(!change.has("outcome")) {
                 val outcome=if(change["confirmed"]?.asBoolean()==true) qanda.backend.practice.Grading.outcome(q,answer) else if(finish) "UNANSWERED" else null
                 change.set<JsonNode>("outcome",json.valueToTree(outcome))
@@ -178,7 +178,7 @@ abstract class PostgresFixture {
         }
         value.set<JsonNode>("items",json.valueToTree(complete))
         if(finish && !value.has("clientResult")) {
-            val objective=complete.filter { views[it["itemId"].asText()]?.type!="SHORT_ANSWER" };val short=complete-objective.toSet()
+            val (short,objective)=complete.filter { views[it["itemId"].asText()]?.type!="MARKDOWN" }.partition { views[it["itemId"].asText()]?.type=="SHORT_ANSWER" }
             val correct=objective.count { it["outcome"].asText()=="CORRECT" };val wrong=objective.count { it["outcome"].asText()=="WRONG" }
             value.set<JsonNode>("clientResult",json.valueToTree(mapOf("totalCount" to complete.size,"answeredCount" to complete.count { it["outcome"].asText()!="UNANSWERED" },"objective" to qanda.backend.practice.objectiveMetrics(objective.size,correct,wrong),"shortAnswer" to qanda.backend.practice.SelfMetrics(short.size,short.count { it["outcome"].asText()=="SELF_RATED" },0,0,0,short.size))))
         }

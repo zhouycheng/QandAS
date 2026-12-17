@@ -20,6 +20,17 @@ class ClientPracticeResults(private val sql: PracticeQueries,private val json: O
             val item=byId[change.itemId] ?: invalid("/items/itemId")
             if(change.revisionId!=item.revisionId || change.materialRevisionId!=item.materialRevisionId) invalid("/items/revisionId","REVISION_MISMATCH","题目与答案版本不一致，请重新读取本次练习")
             val shape=shapes.getValue(item.id)
+            if (shape.type=="MARKDOWN") {
+                // A visit is a completion event with no answer payload, regardless of feedback mode.
+                val expected = if (change.confirmed) "READ" else if (input.kind=="FINISH") "UNANSWERED" else null
+                if (change.answer!=null || change.selfAssessment!=null || change.outcome!=expected || item.confirmed && !change.confirmed)
+                    invalid("/items/outcome",message="文档只能记录阅读进度")
+                item.confirmed=change.confirmed
+                item.outcome=expected
+                item.marked=change.marked
+                changed.add(item)
+                return@forEach
+            }
             AnswerValidation.validate(shape.type,json.readValue(shape.optionKeys,Array<String>::class.java).toList(),shape.blankCount,change.answer)
             val previous=when {
                 item.answerText!=null -> AnswerInput(text=item.answerText)
@@ -52,8 +63,8 @@ class ClientPracticeResults(private val sql: PracticeQueries,private val json: O
     }
     fun result(id: UUID,items: List<PracticeItem>,input: ProgressInput,shapes: Map<UUID?,PracticeShape>): PracticeResult {
         val value=input.clientResult ?: invalid("/clientResult")
-        val objective=items.filter { shapes.getValue(it.id).type!="SHORT_ANSWER" }
-        val short=items-objective.toSet()
+        val (documents,questions)=items.partition { shapes.getValue(it.id).type=="MARKDOWN" }
+        val (short,objective)=questions.partition { shapes.getValue(it.id).type=="SHORT_ANSWER" }
         val metrics=objectiveMetrics(objective.size,objective.count { it.outcome=="CORRECT" },objective.count { it.outcome=="WRONG" })
         val self=SelfMetrics(short.size,short.count { it.outcome=="SELF_RATED" },short.count { it.selfAssessment!=null },short.count { it.selfAssessment=="CORRECT" },short.count { it.selfAssessment=="WRONG" },short.count { it.selfAssessment==null })
         if(value.totalCount!=items.size || value.answeredCount!=items.count { it.outcome!="UNANSWERED" } || value.objective!=metrics || value.shortAnswer!=self) invalid("/clientResult","RESULT_STRUCTURE_MISMATCH","练习结果不完整，请保留本机记录后重试")
@@ -61,7 +72,7 @@ class ClientPracticeResults(private val sql: PracticeQueries,private val json: O
         return PracticeResult().apply {
             this.id=UUID.randomUUID();sessionId=id;resultSource="CLIENT"
             totalCount=value.totalCount;answeredCount=value.answeredCount;objectiveCount=metrics.count;correctCount=metrics.correct;wrongCount=metrics.wrong;unansweredCount=metrics.unanswered
-            shortAnswerCount=self.count;durationSeconds=input.durationSeconds;createdAt=clock.instant()
+            shortAnswerCount=self.count;documentCount=documents.size;durationSeconds=input.durationSeconds;createdAt=clock.instant()
         }
     }
 }

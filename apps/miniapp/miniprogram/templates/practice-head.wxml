@@ -1,4 +1,4 @@
-    <page-header title="{{isCompleted ? '练习结果' : practiceTitle}}" />
+    <page-header subtitle="{{!isCompleted && currentQuestion.isDocument ? currentNumber + '/' + total + ' · ' + (isTimed ? timerText : elapsedText) : ''}}" title="{{isCompleted ? '练习结果' : practiceTitle}}" />
     <view class="pra-progress" wx:if="{{!isCompleted}}">
       <view class="pra-progress-fill" style="width: {{progressPercent}}%"></view>
     </view>

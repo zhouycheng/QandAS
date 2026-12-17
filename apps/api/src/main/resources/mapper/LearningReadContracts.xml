@@ -17,7 +17,7 @@
         ) wrong_book_member,
         row_number() OVER(PARTITION BY i.question_id ORDER BY CASE WHEN ${immediate} AND s.feedback='IMMEDIATE' THEN coalesce(i.confirmed_at,s.submitted_at,s.updated_at) ELSE s.submitted_at END DESC,s.id DESC) rn
       FROM practice_item i JOIN practice_session s ON s.id=i.session_id
-      WHERE s.user_id=#{userId} AND (s.status='SUBMITTED' OR (${immediate} AND s.feedback='IMMEDIATE' AND i.confirmed AND i.outcome IN ('CORRECT','WRONG'))) AND i.outcome IN ('CORRECT','WRONG','SELF_RATED')
+      WHERE s.user_id=#{userId} AND (s.status='SUBMITTED' OR (${immediate} AND s.feedback='IMMEDIATE' AND i.confirmed AND i.outcome IN ('CORRECT','WRONG'))) AND i.outcome IN ('CORRECT','WRONG','SELF_RATED','READ')
       <if test="_parameter.containsKey('pendingFactIds')">AND i.question_id IN <foreach collection="pendingFactIds" item="id" open="(" close=")" separator=",">#{id}</foreach></if>
     ), totals AS (
       SELECT question_id,count(*) FILTER(WHERE judgment='CORRECT') right_count,

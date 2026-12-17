@@ -2,6 +2,7 @@ import type { AtomicQuestionContent, QuestionContent, QuestionType } from '../ty
 
 export function createQuestionContent(type: QuestionType = 'SINGLE_CHOICE'): QuestionContent {
   const base = { contentFormat: 'MARKDOWN' as const, presentation: 'STANDARD' as const, type, stem: '', explanation: '', options: [], correctAnswer: [] }
+  if (type === 'MARKDOWN') return base
   if (type === 'READING') return { ...base, passage: '', subQuestions: [] }
   if (type === 'FILL_BLANK') return { ...base, stem: '{{1}}', blanks: [{ answers: [] }], blankMatch: { ignoreCase: true, trimWhitespace: true } }
   if (type === 'SHORT_ANSWER') return { ...base, referenceAnswer: '', scoringPoints: [] }
@@ -10,8 +11,8 @@ export function createQuestionContent(type: QuestionType = 'SINGLE_CHOICE'): Que
     : ['A', 'B', 'C', 'D'].map((key) => ({ key, content: '' })) }
 }
 
-export function questionItems(question: QuestionContent): AtomicQuestionContent[] {
-  return question.type === 'READING' ? question.subQuestions ?? [] : [{ ...question, type: question.type }]
+export function questionItems(question: QuestionContent): QuestionContent[] {
+  return question.type === 'READING' ? question.subQuestions ?? [] : [question]
 }
 
 export function countQuestions(questions: QuestionContent[]) {
@@ -19,7 +20,7 @@ export function countQuestions(questions: QuestionContent[]) {
 }
 
 export function missingExplanations(questions: QuestionContent[]) {
-  return questions.flatMap(questionItems).filter((question) => !question.explanation.trim()).length
+  return questions.flatMap(questionItems).filter((question) => question.type !== 'MARKDOWN' && !question.explanation.trim()).length
 }
 
 export function questionSearchText(question: QuestionContent) {
@@ -27,6 +28,7 @@ export function questionSearchText(question: QuestionContent) {
 }
 
 export function answerSummary(question: QuestionContent) {
+  if (question.type === 'MARKDOWN') return `${question.stem.length} 字 · 阅读学习 · 不计分`
   if (question.type === 'READING') return `${question.subQuestions?.length ?? 0} 道小题 · 共用阅读材料`
   if (question.type === 'SHORT_ANSWER') return `参考答案 · ${question.scoringPoints?.length ?? 0} 条参考要点 · 不计分`
   if (question.type === 'FILL_BLANK') return `${question.blanks?.length ?? 0} 个空 · ${question.blanks?.map((blank, i) => `${i + 1}：${blank.answers.join(' / ')}`).join('；') ?? ''}`

@@ -1,13 +1,13 @@
 <view class="pra-actions">
         <button
-          class="{{currentIndex === 0 ? 'q-button--disabled' : ''}} q-button  pra-btn {{currentIndex === 0 ? 'is-disabled' : ''}}"
+          class="q-button pra-btn {{currentIndex === 0 || editingLocked ? 'q-button--disabled' : ''}}"
           bindtap="goPrev"
           hover-class="q-button-hover"
           hover-start-time="0"
           hover-stay-time="80"
-         disabled="{{currentIndex === 0 || editingLocked}}">上一题</button>
+         disabled="{{currentIndex === 0 || editingLocked}}">{{documentCount === total ? '上一篇' : '上一题'}}</button>
         <button
-          class="q-button q-button--primary pra-btn primary {{primaryActionDisabled ? 'q-button--disabled' : ''}}"
+          class="q-button q-button--primary pra-btn primary {{primaryActionDisabled || editingLocked ? 'q-button--disabled' : ''}}"
           disabled="{{primaryActionDisabled || editingLocked}}"
           bindtap="goNext"
           hover-class="q-button-hover"

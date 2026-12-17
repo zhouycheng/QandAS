@@ -34,7 +34,7 @@ class ContentService(private val banks: QuestionBankMapper,private val chapters:
         return rows.map { row -> val f=facts.getValue(row.id);val counts=cached[versions.getValue(row.id!!)] ?: CachedBankCounts(f.questionCount,f.activeQuestionCount)
             BankView(row.id!!,row.subjectId!!,row.name,row.description,row.textbook,row.status,row.publicationStatus,
                 audienceRows[row.id].orEmpty().map { CategoryInput(it.collegeId,it.majorId,it.grade) },
-                maintainers[row.id].orEmpty().map { it.adminId!! },row.version,row.contentVersion,if(admin) counts.questionCount else counts.activeQuestionCount,counts.activeQuestionCount,row.updatedAt,f.subjectName,
+                maintainers[row.id].orEmpty().map { it.adminId!! },row.version,row.contentVersion,if(admin) counts.questionCount else counts.activeQuestionCount,counts.activeQuestionCount,f.chapterCount,row.updatedAt,f.subjectName,
                 userId?.let { BankProgressView(f.answeredCount,f.correctCount,f.wrongCount,f.wrongBookCount) })
         }
     }
@@ -127,7 +127,7 @@ class ContentService(private val banks: QuestionBankMapper,private val chapters:
     private fun publicationChecks(row: QuestionBank): List<PublicationCheck> = listOf(
         PublicationCheck("课程与题库已启用",row.status=="ACTIVE" && directory.subject(row.subjectId)?.status=="ACTIVE","停用的内容不能发布"),
         PublicationCheck("存在有效题目",sql.questionCount(row.id!!,true)>0,"阅读题组按小题计数"),
-        PublicationCheck("启用题目解析完整",sql.publicationIssues(row.id!!)==0L,"题型、答案和章节归属在保存时校验")
+        PublicationCheck("启用的作答题解析完整",sql.publicationIssues(row.id!!)==0L,"Markdown 文档无需解析")
     )
     fun validate(input: QuestionInput,validateReferences: Boolean=true,archive: Boolean=false) {
         if(input.contentFormat=="MARKDOWN") {
@@ -140,7 +140,7 @@ class ContentService(private val banks: QuestionBankMapper,private val chapters:
         if(!legacyCode && input.presentation !in setOf("STANDARD","CONCEPT","CODE_ANALYSIS")) invalid("/presentation")
         if(input.presentation in setOf("CONCEPT","CODE_ANALYSIS") && input.type !in setOf("FILL_BLANK","SHORT_ANSWER")) invalid("/presentation")
         if(input.codeLanguage!=null && (!archive || input.type !in setOf("FILL_BLANK","SHORT_ANSWER") || !Regex("[a-zA-Z0-9+#_.-]{1,32}").matches(input.codeLanguage))) invalid("/codeLanguage")
-        activeStatus(input.status);if(input.type!="READING" && input.stem.isBlank()) invalid("/stem");safeText(input.stem,10000);safeText(input.explanation,10000)
+        activeStatus(input.status);if(input.type!="READING" && input.stem.isBlank()) invalid("/stem");safeText(input.stem,if(input.type=="MARKDOWN") 40000 else 10000);safeText(input.explanation,10000)
         if(validateReferences && input.chapterId!=null && chapters.selectById(input.chapterId)?.bankId!=input.questionBankId) invalid("/chapterId","CHAPTER_BANK_MISMATCH","章节不属于题库")
         if(input.assetIds.size>20 || input.assetIds.distinct().size!=input.assetIds.size) invalid("/assetIds")
         if(validateReferences) input.assetIds.forEach { if(files.selectById(it)?.bankId!=input.questionBankId) invalid("/assetIds") }
@@ -163,11 +163,16 @@ class ContentService(private val banks: QuestionBankMapper,private val chapters:
                 val markers=Regex("(?<!\\\\)\\{\\{([^{}]*)}}").findAll(input.stem).map { it.groupValues[1] }.toList()
                 if(markers.size!=input.blanks.size || markers.toSet()!=(1..input.blanks.size).map { it.toString() }.toSet()) invalid("/stem","BLANK_MARKERS_INVALID","请按空位顺序使用 {{1}}、{{2}} 等标记，每个空位出现一次")
             }
+            "MARKDOWN" -> {
+                if(input.contentFormat!="MARKDOWN") invalid("/contentFormat",message="文档正文必须使用 Markdown")
+                if(input.options.isNotEmpty() || input.correctAnswer.isNotEmpty() || input.correctValue!=null ||
+                    input.referenceAnswer!=null || input.explanation.isNotEmpty()) invalid("/type",message="Markdown 文档无需选项、答案或解析")
+            }
             "READING" -> {
                 if(input.passage.isNullOrBlank() || input.subQuestions.size !in 1..50 || input.options.isNotEmpty() || input.correctAnswer.isNotEmpty() || input.correctValue!=null || input.referenceAnswer!=null) invalid("/subQuestions")
                 safeText(input.passage,20000)
                 val ids=input.subQuestions.mapNotNull { it.id };if(ids.distinct().size!=ids.size) invalid("/subQuestions/id")
-                input.subQuestions.forEach { if(it.type=="READING") invalid("/subQuestions/type");validate(it.question(input),validateReferences,archive) }
+                input.subQuestions.forEach { if(it.type in setOf("READING","MARKDOWN")) invalid("/subQuestions/type");validate(it.question(input),validateReferences,archive) }
             }
             else -> invalid("/type")
         }
@@ -191,7 +196,7 @@ class ContentService(private val banks: QuestionBankMapper,private val chapters:
         return Page(listQuestions(sql.search(query,p.offset,p.pageSize,actor?.id),false,view),sql.searchCount(query,actor?.id),p.page,p.pageSize)
     }
     fun questions(actor: Actor?,bankId: UUID,chapterId: UUID?,keyword: String?,p: PageSpec,view: String="full",type: String?=null,status: String?=null,unassigned: Boolean=false): Page<QuestionView> {
-        if(type!=null && type !in listOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING")) invalid("/type")
+        if(type!=null && type !in listOf("SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE","FILL_BLANK","SHORT_ANSWER","READING","MARKDOWN")) invalid("/type")
         if(status!=null) activeStatus(status)
         access.bank(actor,bankId);val activeOnly=actor?.kind!="ADMIN"
         return Page(listQuestions(sql.questions(bankId,chapterId,keyword,activeOnly,p.offset,p.pageSize,type,status,unassigned),!activeOnly,view),sql.filteredQuestionCount(bankId,chapterId,keyword,activeOnly,type,status,unassigned),p.page,p.pageSize)
@@ -299,7 +304,11 @@ class ContentService(private val banks: QuestionBankMapper,private val chapters:
         sql.bumpBank(question.bankId!!);return MutationResult(id,question.version+1)
     }
     fun validatePublishedQuestion(input: QuestionInput) {
-        val incomplete=if(input.type=="READING") input.subQuestions.any { it.explanation.isBlank() } else input.explanation.isBlank()
+        val incomplete=when(input.type) {
+            "MARKDOWN" -> false
+            "READING" -> input.subQuestions.any { it.explanation.isBlank() }
+            else -> input.explanation.isBlank()
+        }
         if(input.status=="ACTIVE" && incomplete) invalid("/explanation","PUBLISH_VALIDATION_FAILED","已发布题库的有效题目需要填写解析")
     }
     fun preview(actor: Actor,bankId: UUID,input: ImportInput): ImportPreview {

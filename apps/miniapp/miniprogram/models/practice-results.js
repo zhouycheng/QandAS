@@ -1,3 +1,4 @@
+const { documentExcerpt } = require('./markdown-document.js')
 const { blankAnswerText } = require('../utils/fill-blank.js')
 const { SESSION_STATUS } = require('./practice-session-state.js')
 const RESULT_FILTERS = {
@@ -16,7 +17,11 @@ const RESULT_FILTER_TEXT = {
   review: '待复习',
   unscored: '不计分'
 }
-function filterResultItems(items, filter, keyword) {
+function isObjective(item) {
+  return !item.isShortAnswer && !item.isDocument
+}
+
+function filterResultItems(items, filter, keyword, questions = []) {
   const source = Array.isArray(items) ? items : []
   const normalizedFilter = RESULT_FILTER_TEXT[filter] ? filter : RESULT_FILTERS.ALL
   const needle = String(keyword === undefined || keyword === null ? '' : keyword).trim().toLowerCase()
@@ -26,11 +31,11 @@ function filterResultItems(items, filter, keyword) {
       return false
     }
 
-    if (normalizedFilter === RESULT_FILTERS.CORRECT && !(item.answered && !item.isShortAnswer && item.isCorrect)) {
+    if (normalizedFilter === RESULT_FILTERS.CORRECT && !(item.answered && isObjective(item) && item.isCorrect)) {
       return false
     }
 
-    if (normalizedFilter === RESULT_FILTERS.WRONG && !(item.answered && !item.isShortAnswer && !item.isCorrect)) {
+    if (normalizedFilter === RESULT_FILTERS.WRONG && !(item.answered && isObjective(item) && !item.isCorrect)) {
       return false
     }
 
@@ -39,14 +44,14 @@ function filterResultItems(items, filter, keyword) {
     }
 
     if (normalizedFilter === RESULT_FILTERS.REVIEW && item.selfAssessment !== 'WRONG') return false
-    if (normalizedFilter === RESULT_FILTERS.UNSCORED && !item.isShortAnswer) return false
+    if (normalizedFilter === RESULT_FILTERS.UNSCORED && isObjective(item)) return false
 
     if (!needle) {
       return true
     }
 
     const haystack = [
-      item.stem,
+      item.isDocument && questions[item.number - 1] ? questions[item.number - 1].stem : item.stem,
       item.searchText,
       item.selectedText,
       item.correctText,
@@ -63,9 +68,9 @@ function countResultItems(items) {
   return {
     all: source.length,
     review: source.filter(item => item.selfAssessment === 'WRONG').length,
-    unscored: source.filter(item => item.isShortAnswer).length,
-    correct: answeredItems.filter((item) => !item.isShortAnswer && item.isCorrect).length,
-    wrong: answeredItems.filter((item) => item.answered && !item.isShortAnswer && !item.isCorrect).length,
+    unscored: source.filter(item => !isObjective(item)).length,
+    correct: answeredItems.filter((item) => isObjective(item) && item.isCorrect).length,
+    wrong: answeredItems.filter((item) => item.answered && isObjective(item) && !item.isCorrect).length,
     unanswered: source.filter((item) => item && !item.answered).length
   }
 }
@@ -82,9 +87,9 @@ function finish(session) {
     const alreadyCompleted = session.state.isCompleted
     if (!alreadyCompleted) session.confirmAllAnswers()
     const answers = session.state.answers
-    const objectiveCount = questions.filter(question => !question.isShortAnswer).length
-    const objectiveAnswered = questions.filter((question, index) => !question.isShortAnswer && session.hasInput(question, answers[index])).length
-    const correctCount = answers.filter((item, index) => !questions[index].isShortAnswer && item && item.isCorrect).length
+    const objectiveCount = questions.filter(isObjective).length
+    const objectiveAnswered = questions.filter((question, index) => isObjective(question) && session.hasInput(question, answers[index])).length
+    const correctCount = answers.filter((item, index) => isObjective(questions[index]) && item && item.isCorrect).length
     const score = objectiveCount ? Math.round((correctCount / objectiveCount) * 100) : null
     const bestScore = score === null ? session.state.bestScore : Math.max(score, session.state.bestScore)
     const resultItems = questions.map((question, index) => {
@@ -96,6 +101,10 @@ function finish(session) {
       // 只靠 isCorrect 筛选会把"没做"和"做错"混成一类
       const answered = !!rawAnswer && rawAnswer.confirmed !== false
 
+      if (question.isDocument) {
+        return { id: question.id, number: index + 1, typeText: question.typeText, isDocument: true,
+          answered, isCorrect: false, stem: documentExcerpt(question.stem), contentFormat: 'DOCUMENT' }
+      }
       return {
         id: question.id,
         number: index + 1,
@@ -129,7 +138,7 @@ function finish(session) {
     })
 
     const wrongQuestionIds = resultItems
-      .filter((item) => item.answered && !item.isShortAnswer && !item.isCorrect)
+      .filter((item) => item.answered && isObjective(item) && !item.isCorrect)
       .map((item) => item.id)
     const answeredCount = resultItems.filter(item => item.answered).length
 
@@ -169,7 +178,7 @@ function finish(session) {
 function buildResultReviewPatch(session, patch) {
     const nextState = Object.assign({}, session.state, patch)
     const source = Array.isArray(session.state.resultItems) ? session.state.resultItems : []
-    const filtered = filterResultItems(source, nextState.resultFilter, nextState.resultKeyword)
+    const filtered = filterResultItems(source, nextState.resultFilter, nextState.resultKeyword, nextState.questions)
 
     return Object.assign({}, patch, {
       filteredResultItems: filtered,
@@ -194,7 +203,7 @@ function buildResultEmptyText(filter, keyword) {
     }
 
     if (filter === RESULT_FILTERS.UNANSWERED) {
-      return '所有题目都已作答'
+      return '本次学习已全部完成'
     }
 
     return '暂无题目'

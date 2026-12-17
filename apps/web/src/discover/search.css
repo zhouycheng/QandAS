@@ -1,0 +1,160 @@
+.find, .find-preview, .find-launch { min-width: 0; color: var(--ink); }
+.find-field, .find-kinds, .find-hit, .find-pages, .find-launch, .find-back {
+  display: flex;
+  align-items: center;
+}
+.find-field {
+  gap: 11px;
+  padding: 0 10px 0 15px;
+  min-height: 50px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--muted);
+}
+.find-field:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--soft);
+  color: var(--brand);
+}
+.find-field input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  height: 46px;
+  outline: none;
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  box-shadow: none;
+}
+.find-field input::-webkit-search-cancel-button { display: none; }
+.find-field input::placeholder { color: var(--muted); font-size: 15px; }
+.find :is(button, input):not(:disabled), .find-back { -webkit-tap-highlight-color: transparent; }
+.find button:focus-visible, .find-preview:focus-visible, .find-back:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.find-hit, .find-kinds button, .find-back {
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.find-kinds {
+  gap: clamp(13px, 4vw, 29px);
+  margin-top: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.find-kinds button {
+  height: 46px;
+  font-size: 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.find-kinds button[aria-pressed="true"] {
+  color: var(--brand);
+  font-weight: 650;
+  border-color: currentColor;
+}
+.find-total { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.find-message {
+  margin: 0;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 52px 16px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.find-suggestions h3 {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  margin: 22px 0 4px;
+}
+.find-results, .find-preview {
+  max-height: min(52dvh, 470px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.find-hit {
+  font-size: 15px;
+  text-align: start;
+  width: 100%;
+  gap: 10px;
+  padding: 15px 6px;
+  line-height: 1.6;
+}
+.find-hit + .find-hit { border-top: 1px solid var(--line); }
+.find-hit > svg { color: var(--muted); flex: none; }
+.find-type { width: 5em; flex: none; font-size: 13px; color: var(--muted); }
+.find-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.find-label strong, .find-label small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.find-label strong { font-weight: 500; }
+.find-label small { font-size: 13px; margin-top: 2px; color: var(--muted); -webkit-line-clamp: 1; }
+.find-label mark {
+  color: inherit;
+  background: linear-gradient(174deg, transparent 45%, #ffe69c 47% 85%, transparent 88%);
+  padding-inline: 1px;
+}
+.find-action { flex: none; color: var(--brand); font-size: 13px; margin-right: -7px; }
+.find-pages {
+  gap: 14px;
+  justify-content: center;
+  font-size: 13px;
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.find-pages button:disabled { opacity: .45; }
+.find-back { gap: 7px; color: var(--brand); font-size: 14px; min-height: 34px; }
+.find-preview { line-height: 1.7; padding: 12px 10px 12px 2px; margin-top: 8px; }
+.find-preview:has(.q-document) { padding-top: 0; }
+.find-preview > section + section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
+.find-preview h3 { font-size: 14px; font-weight: 600; margin: 0 0 7px; color: var(--muted); }
+.find-options { padding: 0; margin: 14px 0 0; list-style: none; }
+.find-options li { display: grid; grid-template-columns: 1.5em minmax(0, 1fr); gap: 5px; padding: 6px 0; }
+.find-options li > span { font-weight: 600; font-size: .9em; line-height: 2; color: var(--muted); }
+.find-launch {
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.find-launch span { font-size: 13px; color: var(--muted); white-space: nowrap; margin-left: 10px; }
+.find-launch button { flex: none; }
+@media (hover: hover) {
+  .find-hit:hover { background: #f5f8fe; }
+  .find-kinds button:hover { color: var(--brand); }
+  .find-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+@media (max-width: 520px) {
+  .find-field { padding-inline: 10px 4px; gap: 7px; }
+  .find-hit { padding: 13px 2px; gap: 7px; }
+  .find-type { width: 4.5em; font-size: 12px; }
+  .find-action { display: none; }
+  .find-kinds { gap: 14px; }
+  .find-kinds .find-total { font-size: 12px; }
+  .find-results, .find-preview { max-height: min(53dvh, max(170px, 100dvh - 283px)); }
+  .find-field input::placeholder { font-size: 14px; }
+}
+@media (max-width: 380px) {
+  .find-kinds { gap: 0; justify-content: space-between; }
+  .find-kinds .find-total { display: none; }
+}

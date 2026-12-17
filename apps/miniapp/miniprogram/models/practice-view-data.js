@@ -82,6 +82,8 @@ function getInitialPracticeViewData() {
     practicePath: '/page/practice/index',
     questions: [],
     total: 0,
+    documentCount: 0,
+    unreadCount: 0,
     currentIndex: 0,
     currentNumber: 0,
     currentQuestion: null,

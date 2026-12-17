@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Alert, Button, Image, Message, Modal, Space } from '@arco-design/web-react'
 import { IconCopy, IconDelete, IconPlus } from '@arco-design/web-react/icon'
 import { useAdminGateway } from '../gateways/gateway-context'
 
-export function QuestionImages({ ids = [], bankId, onChange, disabled, onBusyChange, maxImages = 20, inlineAlt, references = {}, onGalleryAdd, picker }: { ids?: string[]; bankId?: string; onChange?: (ids: string[]) => void; disabled?: boolean; onBusyChange?: (delta: number) => void; maxImages?: number; inlineAlt?: string; references?: Record<string,string[]>; onGalleryAdd?: () => void; picker?: React.RefObject<HTMLInputElement> }) {
+export function QuestionImages({ ids = [], bankId, onChange, disabled, onBusyChange, maxImages = 20, inlineAlt, references = {}, onGalleryAdd, picker, uploadRef, onInsert }: {
+  ids?: string[]; bankId?: string; onChange?: (ids: string[]) => void; disabled?: boolean
+  onBusyChange?: (delta: number) => void; maxImages?: number; inlineAlt?: string
+  references?: Record<string, string[]> | ((id: string) => string[])
+  onGalleryAdd?: () => void; picker?: React.RefObject<HTMLInputElement>
+  uploadRef?: React.Ref<(batch: File[]) => Promise<void>>
+  onInsert?: (id: string) => void
+}) {
   const gateway = useAdminGateway()
   const [urls, setUrls] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
@@ -40,6 +47,7 @@ export function QuestionImages({ ids = [], bankId, onChange, disabled, onBusyCha
     catch (error) { if (generation.current === epoch) setError((error as Error).message) }
     finally { if (generation.current === epoch && added.length) onChange([...ids, ...added]); setUploading(false); onBusyChange?.(-1); if (input.current) input.current.value = '' }
   }
+  useImperativeHandle(uploadRef, () => upload)
   if (inlineAlt !== undefined) {
     const src = urls[ids[0]]
     return src ? <span><button type="button" className="rich-image" onClick={() => setZoom(true)} aria-label={'放大' + inlineAlt}>
@@ -61,11 +69,14 @@ export function QuestionImages({ ids = [], bankId, onChange, disabled, onBusyCha
         const caption = '图' + (index + 1)
         return <div className="question-gallery-item" key={id}>
           <div className="question-gallery-thumb">
-            {urls[id] && <button type="button" className="question-gallery-copy" aria-label={'复制' + caption + '引用'} onClick={() => void copyLink(id, caption)}><img src={urls[id]} alt={caption} /></button>}
+            {urls[id] && <button type="button" className="question-gallery-copy" disabled={!!onInsert && (disabled || uploading)}
+              aria-label={onInsert ? '插入' + caption : '复制' + caption + '引用'} title={onInsert ? '在光标处插入' + caption : '复制' + caption + '引用'}
+              onClick={() => onInsert ? onInsert(id) : void copyLink(id, caption)}><img src={urls[id]} alt={caption} /></button>}
             <div className="question-gallery-actions">
               <Button size="small" icon={<IconCopy />} title="复制链接" aria-label={'复制链接 ' + (index + 1)} onClick={() => void copyLink(id, caption)} />
               <Button size="small" icon={<IconDelete />} status="danger" title="删除图片" aria-label={'删除图片 ' + (index + 1)} disabled={disabled || uploading} onClick={() => {
-                if (references[id]?.length) { Message.warning('请先移除引用：' + references[id].join('、')); return }
+                const fields = typeof references === 'function' ? references(id) : references[id]
+                if (fields?.length) { Message.warning('请先移除引用：' + fields.join('、')); return }
                 Modal.confirm({ title: '移除「' + caption + '」？', content: '保存题目后生效。', okText: '移除图片', cancelText: '保留', onOk: () => onChange(ids.filter(value => value !== id)) })
               }} />
             </div>

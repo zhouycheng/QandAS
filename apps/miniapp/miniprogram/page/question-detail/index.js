@@ -16,6 +16,8 @@ Page(withPageLifecycle({
   },
 
   onHide() {
+    const reader = this.selectComponent && this.selectComponent('#document-reader')
+    if (reader) this.documentPosition = { revision: this.data.revisionId || this.data.questionId, point: reader.getBookmark() }
     if (this.viewModel) this.viewModel.release()
     require('../../repositories/remote-data-repository.js').releaseQuestion(this.publicQuestionId)
     this.setData(QuestionDetailViewModel.getInitialData()); this.reloadOnShow = true
@@ -41,6 +43,10 @@ Page(withPageLifecycle({
     }
 
     if (result.data) {
+      if (result.data.contentFormat === 'DOCUMENT') {
+        const saved = this.documentPosition
+        result.data.documentBookmark = saved && saved.revision === (result.data.revisionId || result.data.questionId) ? saved.point : null
+      }
       this.setData(result.data)
     }
     if (result.command && result.command.type === 'navigate') require('../../utils/navigation.js').navigateTo(result.command.url)

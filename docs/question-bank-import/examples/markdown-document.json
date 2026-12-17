@@ -1,0 +1,47 @@
+{
+  "format": "qanda-question-bank",
+  "version": "1.0",
+  "bank": {
+    "name": "一元二次方程",
+    "description": "文档学习示例"
+  },
+  "sources": [
+    {
+      "id": "lesson",
+      "name": "一元二次方程的判别式",
+      "kind": "text"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "roots",
+      "name": "根的个数"
+    }
+  ],
+  "assets": [],
+  "questions": [
+    {
+      "id": "fa25db43-3705-4a84-9df4-b9c59c762de7",
+      "type": "MARKDOWN",
+      "chapterId": "roots",
+      "contentFormat": "MARKDOWN",
+      "presentation": "STANDARD",
+      "stem": "# 如何判断实根个数\n\n设 $ax^2+bx+c=0$，其中 $a \\neq 0$。先计算**判别式**。\n\n$$\\Delta=b^2-4ac$$\n\n| 判别式 | 不同实根个数 |\n| :--- | ---: |\n| 正数 | 2 |\n| 零 | 1 |\n| 负数 | 0 |\n\n> 例如 $x^2-4x+4=0$ 的判别式等于零，两个根都等于 2。\n\n## 自查\n\n- [ ] 写出每一项的系数，保留正负号。\n- [ ] 计算判别式，查表判断。",
+      "provenance": {
+        "origin": "authored",
+        "sourceRefs": [
+          {
+            "sourceId": "lesson",
+            "location": "正文、例题和自查表"
+          }
+        ],
+        "ai": {
+          "fields": [
+            "stem"
+          ],
+          "note": "编写演示公式、表格与任务列表的学习文档。"
+        }
+      }
+    }
+  ]
+}

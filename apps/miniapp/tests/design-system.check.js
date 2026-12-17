@@ -8,6 +8,15 @@ const root = path.resolve(__dirname, '../miniprogram')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 assert.equal(read('styles/theme.wxss'), generateTheme())
 assert.equal(read('styles/page-theme.wxss'), generateTheme('page'))
+assert.match(tokens.fontFamily, /system-ui.*sans-serif$/)
+assert.doesNotMatch(tokens.fontFamily, /Times New Roman|monospace/)
+assert.match(tokens.questionFontFamily, /^"Times New Roman",/)
+assert.match(read('app.wxss'), /page\s*\{[^}]*font-family: var\(--font-family\)/)
+assert.match(read('components/rich-content/index.wxss'), /\.rich-content\s*\{[^}]*var\(--font-question\)/)
+assert.match(read('components/document-reader/index.wxss'), /\.reader-button\s*\{[^}]*font-family: var\(--font-family\)/)
+assert.match(tokens.codeFontFamily, /monospace$/)
+assert.doesNotMatch(tokens.codeFontFamily, /Times New Roman/)
+assert.match(read('components/rich-content/index.wxss'), /\.rich-document\s*\{[^}]*font-family: var\(--font-mono\)/)
 assert.deepEqual(Object.values(tokens.readingSizes), [14, 18, 20, 22, 24])
 assert.deepEqual(Object.values(tokens.fontSizes), [11, 12, 14, 16, 18, 24])
 for (const [file, selector] of [['page/subject-list/index.wxss', 'hero-brand'], ['page/bank-detail/index.wxss', 'bk-title'], ['page/stats/index.wxss', 'page-head-title'], ['page/my/index.wxss', 'page-head-title']]) {
@@ -20,9 +29,14 @@ function luminance(hex) {
   const rgb = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255)
   return rgb.map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((v, x, i) => v + x * [.2126, .7152, .0722][i], 0)
 }
-for (const [foreground, background] of [['brand', 'card'], ['text-main', 'card'], ['text-sub', 'page-bg'], ['success', 'success-soft'], ['warning', 'warning-soft'], ['danger', 'danger-soft']]) {
+for (const [foreground, background] of [
+  ['brand', 'card'], ['brand-dark', 'brand-soft'], ['text-main', 'card'], ['text-sub', 'page-bg'],
+  ['success', 'success-soft'], ['warning', 'warning-soft'], ['danger', 'danger-soft'],
+  ['practice-body', 'card'], ['practice-correct', 'practice-correct-soft'], ['card', 'practice-correct'],
+  ['practice-wrong', 'practice-wrong-soft'], ['card', 'practice-wrong']
+]) {
   const [low, high] = [luminance(tokens.colors[foreground]), luminance(tokens.colors[background])].sort((a, b) => a - b)
-  assert.ok((high + .05) / (low + .05) >= 4.5, foreground + ' contrast')
+  assert.ok((high + .05) / (low + .05) >= 4.5, foreground + ' on ' + background + ' contrast')
 }
 for (const component of fs.readdirSync(path.join(root, 'components'))) {
   const css = path.join(root, 'components', component, 'index.wxss')

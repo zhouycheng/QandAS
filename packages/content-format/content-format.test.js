@@ -56,4 +56,51 @@ assert.throws(() => renderFormula('\\invalidTeXcommand', false))
 
 assert.deepEqual(collectSlots(parseBlankContent('$x + {{1}}$', 'MARKDOWN', true)), [0])
 assert.deepEqual(formulas(parseContent('费用 $5、$10', 'PLAIN_TEXT', true)), [])
+
+const { inlineImageIds, rewriteInlineImages } = require('./content-format')
+assert.deepEqual(contentMetadata({ type: 'MARKDOWN' }), { contentFormat: 'MARKDOWN', presentation: 'STANDARD', codeLanguage: null })
+assert.throws(() => contentMetadata({ type: 'MARKDOWN', contentFormat: 'PLAIN_TEXT' }))
+assert.throws(() => contentMetadata({ type: 'MARKDOWN', presentation: 'CODE_ANALYSIS' }))
+
+const lesson = [
+  '# 第一节', '# 第一节', '- [x] ==已读== [^n]\n- [ ] {{1}} user_id $x^2$',
+  '| 名称 | 数量 |\n| :--- | ---: |\n| 示例 | 2 |',
+  '![插图][pic] [资料][ref]', '[pic]: https://example.org/image.png "图注"',
+  '[ref]: https://example.org/guide', '```js\nconst id = "$x$"\n```', '[^n]: 脚注',
+].join('\n\n')
+const tree = parseContent(lesson, 'DOCUMENT', true)
+const flatten = nodes => nodes.flatMap(item => [item, ...flatten(item.children || [])])
+const all = flatten(tree)
+assert.deepEqual(all.filter(item => item.anchor).map(item => item.anchor), ['第一节', '第一节-1', 'fn-1'])
+assert(all.some(item => item.href === '#fn-1'))
+assert(all.some(item => item.href === 'https://example.org/guide'))
+assert(all.some(item => item.tag === 'img' && item.src === 'https://example.org/image.png' && item.title === '图注'))
+assert(all.some(item => item.tag === 'mark'))
+assert(all.some(item => item.tag === 'td' && item.align === 'right'))
+assert(all.some(item => item.tag === 'pre' && item.raw === 'const id = "$x$"\n'))
+assert(plainText(tree).includes('☑ 已读 [1]☐ {{1}} user_id'))
+assert.deepEqual(collectSlots(tree), [])
+assert.deepEqual(formulas(tree), ['x^2'])
+assert.equal(JSON.stringify(sandbox.module.exports.parseContent(lesson, 'DOCUMENT', true)), JSON.stringify(tree))
+
+const example = '![图](asset:chart)'
+const literals = ['\\' + example, '`' + example + '`', '~~~\n' + example + '\n~~~', '    ' + example].join('\n\n')
+const article = example + '\n\n' + literals
+assert.deepEqual(inlineImageIds([literals], 'DOCUMENT'), [])
+assert.deepEqual(inlineImageIds([article], 'DOCUMENT'), ['chart'])
+assert.equal(rewriteInlineImages(article, 'DOCUMENT', id => 'new-' + id), '![图](asset:new-chart)\n\n' + literals)
+const unsafe = parseContent('<script>alert(1)</script> <img src=x onerror=bad> [点此](javascript:alert(1)) ![图](data:text/html,bad)', 'DOCUMENT', true)
+assert(!flatten(unsafe).some(item => item.href || item.src || item.tag === 'script'))
+assert(plainText(unsafe).includes('<script>'))
+const { documentOutline } = require('./content-format')
+const headings = documentOutline(parseContent([
+  '导言\n====', '### **定义**', '###### 细节', '## 定义', '~~~\n# 示例\n~~~',
+  '> #### [注释](https://example.org)', '### !!!', '#', '# 结语'
+].join('\n\n'), 'DOCUMENT', true))
+assert.deepEqual(headings.map(h => [h.title, h.level, h.depth, h.anchor]), [
+  ['导言', 1, 0, '导言'], ['定义', 3, 1, '定义'], ['细节', 6, 2, '细节'], ['定义', 2, 1, '定义-1'],
+  ['注释', 4, 2, '注释'], ['!!!', 3, 2, 'section'], ['结语', 1, 0, '结语'],
+])
+assert.deepEqual(documentOutline(parseContent('无标题[^n]\n\n[^n]: 注释', 'DOCUMENT')), [])
+assert.deepEqual(documentOutline(parseContent('## 示意图 ![](/api/image?id=10 "说明")\n\n### `![示例](/path)`', 'DOCUMENT')).map(h => h.title), ['示意图', '![示例](/path)'])
 console.log('content-format checks passed')

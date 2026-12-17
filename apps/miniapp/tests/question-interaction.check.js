@@ -28,6 +28,11 @@ assert.deepEqual(require('../miniprogram/repositories/remote-data-repository.js'
 const judgeSession = new PracticeSession({ quiz: { bankId: 'bank', questions: [mapQuestion({ itemId: 'judge-item', question: judge })] }, mode: 'practice' })
 judgeSession.reset(); judgeSession.selectOption(1)
 assert.equal(judgeSession.getViewData().isCurrentAnswerCorrect, true, 'B 仍按 false 判题')
+assert.equal(judgeSession.getViewData().currentCorrectAnswerText, 'B', '判断题摘要沿用选项标号')
+assert.equal(judgeSession.getViewData().currentSelectedAnswerText, 'B')
+judgeSession.reset(); judgeSession.selectOption(0)
+assert.equal(judgeSession.getViewData().currentCorrectAnswerText, 'B')
+assert.equal(judgeSession.getViewData().currentSelectedAnswerText, 'A')
 
 for (const fixture of require('../../../packages/content-format/fixtures/blank-grading.json')) {
   assert.equal(gradeBlanks({ blanks: [{ answers: fixture.answers }], blankMatch: fixture }, [fixture.value]), fixture.correct, fixture.name)
@@ -50,12 +55,15 @@ for (const feedback of ['IMMEDIATE', 'AFTER_FINISH']) for (const autoNextWhenCor
   model.selectOption(1); model.selectOption(0)
   assert.equal(model.state.answers[0].confirmed, false)
   assert.equal(model.state.shouldRevealAnswer, false)
+  assert.equal(model.getViewData().currentCorrectAnswerText, '', '待确认时不展示正确选项')
   assert.equal(model.state.primaryActionText, feedback === 'IMMEDIATE' ? '确认答案' : '下一题')
   assert.equal(model.getOverviewItems(model.state.answers, 0)[0].isDraft, true)
   const next = model.goNext()
   assert.equal(!!next.autoAdvance, feedback === 'IMMEDIATE' && autoNextWhenCorrect)
   if (feedback === 'IMMEDIATE') {
     assert.equal(model.state.currentIndex, 0)
+    assert.equal(model.getViewData().currentCorrectAnswerText, 'A、B')
+    assert.equal(model.getViewData().currentSelectedAnswerText, 'A、B')
     assert.equal(model.selectOption(2), null, '即时确认后锁定')
     model.goNext()
   }
@@ -132,6 +140,26 @@ assert.deepEqual(mixedBlocks.map(block => block.marker), ['1.', '2.'])
 assert.equal(mixedBlocks[0].parts[0].tex, 'x^2')
 assert.equal(mixedBlocks[1].parts[0].assetId, 'fig-1')
 assert.equal(mixedBlocks[1].parts.find(part => part.blankIndex === 0).value, '混合 A1')
+for (const format of ['PLAIN_TEXT', 'MARKDOWN']) {
+  const sentence = contentBlocks('选词填空\nI have lived on campus {{1}} September, and I have worked at the library {{2}} two weeks.', format, '', [{ value: 'since' }, { value: 'for' }], true).blocks[0]
+  assert.deepEqual(sentence.parts.map(part => part.break ? '\n' : part.text ?? part.value),
+    ['选词填空', '\n', 'I have lived on campus ', 'since', ' September, and I have worked at the library ', 'for', ' two weeks.'],
+    '填空与相邻文字在同一行内自然排版，保留题干的换行和空格')
+}
+const pythonStem = '填中文术语或对应的 Python 类型名。 `True` 和 `False` 所属的类型是 {{1}}。 Python 内置的可变有序序列，常用方括号书写，称为 {{2}}。'
+const blankBlock = (stem, inputs = []) => contentBlocks(stem, 'MARKDOWN', '', inputs, true).blocks[0]
+const prompts = blankBlock(pythonStem, [{ value: '布尔类型' }, { value: '列表' }])
+assert.equal(prompts.prompts, true)
+assert.equal(prompts.parts.filter(part => part.prompt).length, 2, '说明和两个独立设问各占一段')
+assert.deepEqual(prompts.parts.filter(part => part.blankIndex !== undefined).map(part =>
+  [part.blankIndex, part.prefix.trim(), part.value, part.suffix]),
+  [[0, '所属的类型是', '布尔类型', '。'], [1, '称为', '列表', '。']], '短提示与句末标点跟随空位')
+assert.deepEqual(prompts.parts.map(part => ({ ...part, value: '' })), blankBlock(pythonStem).parts.map(part => ({ ...part, value: '' })),
+  '输入前后空位节点及顺序保持稳定')
+const inSentence = blankBlock('填入（{{1}}）和（{{2}}）。')
+assert(!inSentence.prompts)
+assert.deepEqual(inSentence.parts.filter(part => part.prefix).map(part => [part.prefix, part.suffix]), [['（', '）'], ['（', '）。']])
+assert.equal(blankBlock('第一空 {{1}}。\n第二空 {{2}}。').parts.filter(part => part.break).length, 1, '保留已有换行')
 const brokenFormula = contentBlocks('第一行 $x^2$\n第二行', 'MARKDOWN', '', null, true).blocks[0]
 assert.equal(brokenFormula.parts.some(part => part.break), true)
 const plainBrokenFormula = contentBlocks('第一行\nx^2 第二行', 'PLAIN_TEXT', '', null, true).blocks[0]

@@ -1,0 +1,25 @@
+@import "../../styles/controls.wxss";
+:host { display: block; height: 100%; min-height: 0; }
+.reader { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--text-main); }
+.reader-bar { flex: none; display: flex; align-items: center; padding: 0 24rpx 0 32rpx; border-bottom: 1rpx solid var(--line); }
+.reader-button.reader-button { display: flex; align-items: center; justify-content: center; flex: none; height: 44px; min-width: 44px; width: auto; padding: 0; margin: 0; background: transparent; border: 0; font-size: 14px; font-weight: 500; color: var(--text-main); line-height: 1.4; white-space: nowrap; }
+.reader-button::after { border: 0; }
+.reader-button.reader-menu, .reader-empty { flex: 1; min-width: 0; justify-content: flex-start; color: var(--brand); }
+.reader-empty { font-size: 14px; color: var(--text-sub); }
+.reader-list { flex: none; width: 15px; height: 9px; border-top: 1.5px solid; border-bottom: 1.5px solid; margin-right: 7px; }
+.reader-list::before { display: block; content: ''; width: 11px; margin-top: 3.75px; border-top: 1.5px solid; }
+.reader-button { font-family: var(--font-family); }
+.reader-title, .toc-label { font-family: var(--font-mono); }
+.reader-title { min-width: 0; padding-left: 10px; margin: 0 6px 0 10px; border-left: 1px solid var(--line); color: var(--text-sub); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.reader-button.reader-top { min-width: 54px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--brand); }
+.reader-button.reader-disabled { color: var(--text-disabled); }
+.reader-scroll { flex: 1; height: 0; min-height: 0; }
+.reader-body { padding: 12px 36rpx calc(36px + env(safe-area-inset-bottom)); line-height: 1.85; overflow-anchor: none; }
+.toc-row { display: flex; box-sizing: border-box; align-items: center; gap: 10px; height: 46px; padding-right: 12px; color: var(--text-sub); font-size: 14px; border-radius: 8px; }
+.toc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toc-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--control-border); opacity: .4; }
+.toc-root { color: var(--text-main); font-weight: 600; font-size: 15px; }
+.toc-current { background: var(--brand-soft); color: var(--brand); }
+.toc-current .toc-dot { opacity: 1; background: var(--brand); }
+.reader-pressed { opacity: .65; }
+.reader-toc { text-align: left; }

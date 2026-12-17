@@ -3,7 +3,7 @@
     <view class="layout-insert" wx:if="{{editLayout && dragTarget === 'info'}}">松手放在这里</view>
     <view class="layout-drag-surface" wx:if="{{editLayout}}" data-module="info" aria-label="拖动{{moduleLabels.info}}调整顺序" catchtouchstart="{{layoutDrag.start}}"></view>
 <view class="pra-meta">
-      <text class="pra-meta-index">{{currentNumber}}/{{total}}</text>
+      <text class="pra-meta-index"><text class="pra-meta-current">{{currentNumber}}</text> / {{total}}</text>
       <view class="pra-meta-tags"><text wx:if="{{practiceModeText}}" class="pra-meta-type">{{practiceModeText}}</text><text class="pra-meta-type">{{currentQuestion.typeText}}</text></view>
       <text class="pra-meta-timer">{{isTimed ? timerText : elapsedText}}</text>
     </view>
@@ -24,16 +24,16 @@
       <text wx:if="{{fixedLayout && !editLayout && paneOverflow.stem}}" class="pra-scroll-hint">区域内滑动阅读</text>
     </view>
   </view>
-  <view wx:if="{{!currentQuestion.isFillBlank}}" id="layout-module-response" class="pra-module module-response {{editLayout ? 'layout-module' : ''}} {{dragId === 'response' ? 'layout-dragging' : ''}}" style="order: {{layoutRanks.response}};" data-module="response">
+  <view wx:if="{{!currentQuestion.isFillBlank && !currentQuestion.isDocument}}" id="layout-module-response" class="pra-module module-response {{editLayout ? 'layout-module' : ''}} {{dragId === 'response' ? 'layout-dragging' : ''}}" style="order: {{layoutRanks.response}};" data-module="response">
     <view class="layout-insert" wx:if="{{editLayout && dragTarget === 'response'}}">松手放在这里</view>
     <view class="layout-drag-surface" wx:if="{{editLayout}}" data-module="response" aria-label="拖动{{moduleLabels.response}}调整顺序" catchtouchstart="{{layoutDrag.start}}"></view>
     <view class="pra-pane pra-response-pane" style="{{!fixedLayout ? '' : 'height:' + paneHeights.response + 'px;'}}">
-      <scroll-view class="pra-pane-scroll" scroll-y="{{(fixedLayout) && (!currentQuestion.isShortAnswer || isViewMode)}}" enhanced bounces="{{false}}" show-scrollbar="{{false}}" scroll-top="{{paneScroll.response}}" data-pane="response" bindscroll="onPaneScroll">
-        <view class="pra-pane-content {{currentQuestion.isShortAnswer ? 'pra-textarea-content' : 'pra-options-content'}}" style="{{fixedLayout && !currentQuestion.isShortAnswer ? 'min-height:' + paneHeights.response + 'px;' : ''}}" data-pane="response">
+      <scroll-view class="pra-pane-scroll" scroll-y="{{(fixedLayout) && (!currentQuestion.isShortAnswer || shouldRevealAnswer)}}" enhanced bounces="{{false}}" show-scrollbar="{{false}}" scroll-top="{{paneScroll.response}}" data-pane="response" bindscroll="onPaneScroll">
+        <view class="pra-pane-content {{currentQuestion.isShortAnswer ? (shouldRevealAnswer ? 'pra-short-review' : 'pra-textarea-content') : 'pra-options-content'}}" style="{{fixedLayout && !currentQuestion.isShortAnswer ? 'min-height:' + paneHeights.response + 'px;' : ''}}" data-pane="response">
 <include src="./practice-response.wxml" />
         </view>
       </scroll-view>
-      <text wx:if="{{fixedLayout && !editLayout && !currentQuestion.isShortAnswer && paneOverflow.response}}" class="pra-scroll-hint">区域内滑动作答</text>
+      <text wx:if="{{fixedLayout && !editLayout && (!currentQuestion.isShortAnswer || shouldRevealAnswer) && paneOverflow.response}}" class="pra-scroll-hint">{{shouldRevealAnswer ? '区域内滑动阅读' : '区域内滑动作答'}}</text>
     </view>
   </view>
   <view wx:if="{{editLayout || fixedLayout || layoutRanks.tools !== 3}}" id="layout-module-tools" class="pra-module module-tools {{editLayout ? 'layout-module' : ''}} {{dragId === 'tools' ? 'layout-dragging' : ''}}" hidden="{{!editLayout && keyboardCompact}}" style="order: {{layoutRanks.tools}};" data-module="tools">

@@ -1,19 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import type { CreateQuestionInput, QuestionContent } from '../types/admin'
 import { parseQuestionFile, validateQuestion } from './content-rules'
-import { answerSummary, contentFingerprint, countQuestions, missingExplanations, questionSearchText } from './question-content'
+import { answerSummary, contentFingerprint, countQuestions, createQuestionContent, missingExplanations, questionSearchText } from './question-content'
 import { questionImportExamples as examples } from '../test-fixtures/question-import-examples'
 
 const input = (content: QuestionContent): CreateQuestionInput => ({ ...structuredClone(content), questionBankId: 'bank-calculus', status: 'ACTIVE' })
 
 describe('新增题型的录入与导入边界', () => {
-  it('六种题型的公开 JSON 示例都可导入，非选择题无需选项和答案字母', () => {
+  it('七种题型的 JSON 示例都可导入，非选择题无需选项和答案字母', () => {
     const questions = parseQuestionFile(JSON.stringify({ questions: Object.values(examples) }), 'target')
     expect(questions.map((q) => q.type)).toEqual(Object.keys(examples))
     expect(questions.every((q) => q.questionBankId === 'target')).toBe(true)
-    expect(countQuestions(questions)).toBe(7)
+    expect(countQuestions(questions)).toBe(8)
     expect(questions.find((q) => q.type === 'FILL_BLANK')?.blanks?.[0].answers).toEqual(['H₂O', 'H2O'])
     expect(questions.find((q) => q.type === 'SHORT_ANSWER')?.scoringPoints).toHaveLength(2)
+  })
+
+  it('文档原样保存长源码，无需答案和解析，独立计数', () => {
+    const stem = '    代码块\n\n# 标题\n\n' + '文'.repeat(39980) + '\n'
+    const doc = input({ ...createQuestionContent('MARKDOWN'), stem })
+    expect(validateQuestion(doc)).toMatchObject({ contentFormat: 'MARKDOWN', presentation: 'STANDARD', stem, options: [], correctAnswer: [], explanation: '' })
+    expect(parseQuestionFile(JSON.stringify([{ type: 'MARKDOWN', stem }]), doc.questionBankId)[0]).toEqual(validateQuestion(doc))
+    expect(answerSummary(doc)).toContain('不计分')
+    expect(missingExplanations([doc])).toBe(0)
+    expect(countQuestions([doc])).toBe(1)
+    expect(() => validateQuestion({ ...doc, stem: '  ' })).toThrow('Markdown 正文必填')
+    expect(() => validateQuestion({ ...doc, stem: '文'.repeat(40001) })).toThrow('40000')
+    expect(() => validateQuestion({ ...doc, contentFormat: 'PLAIN_TEXT' })).toThrow('Markdown')
+    for (const patch of [{ referenceAnswer: '答案' }, { correctValue: false }, { explanation: '解析' }, { correctAnswer: ['A'] }]) {
+      expect(() => parseQuestionFile(JSON.stringify([{ ...doc, ...patch }]), 'bank')).toThrow('Markdown 文档')
+    }
+    expect(() => parseQuestionFile(JSON.stringify([{ ...examples.READING, subQuestions: [doc] }]), 'bank')).toThrow('不能作为阅读小题')
   })
 
   it('填空位必须与题干中的规范标记一一对应，拒绝缺失、重复和越界', () => {

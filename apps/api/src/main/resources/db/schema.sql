@@ -153,7 +153,7 @@ CREATE FUNCTION bank_matches_category(bank uuid, selected_college uuid, selected
 $$;
 CREATE TABLE question_revision (
  id uuid PRIMARY KEY, question_id uuid NOT NULL REFERENCES question(id) DEFERRABLE INITIALLY DEFERRED, revision_number integer NOT NULL CHECK(revision_number>0),
- type varchar(20) NOT NULL CHECK(type IN ('SINGLE_CHOICE','MULTIPLE_CHOICE','TRUE_FALSE','FILL_BLANK','SHORT_ANSWER','READING')), stem text NOT NULL,
+ type varchar(20) NOT NULL CHECK(type IN ('SINGLE_CHOICE','MULTIPLE_CHOICE','TRUE_FALSE','FILL_BLANK','SHORT_ANSWER','READING','MARKDOWN')), stem text NOT NULL,
  explanation text NOT NULL DEFAULT '', correct_value boolean, reference_answer text,
  content_data text NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(content_data::jsonb)='object'),
  created_by uuid NOT NULL REFERENCES admin_account(id), created_at timestamptz NOT NULL DEFAULT now(),
@@ -195,7 +195,7 @@ CREATE TABLE practice_item (
  id uuid PRIMARY KEY, session_id uuid NOT NULL REFERENCES practice_session(id), question_id uuid NOT NULL, revision_id uuid NOT NULL,
  material_revision_id uuid REFERENCES question_revision(id), answer_blanks text CHECK(answer_blanks IS NULL OR jsonb_typeof(answer_blanks::jsonb)='array'),
  position integer NOT NULL CHECK(position>=0), answer_text text, answer_boolean boolean, confirmed boolean NOT NULL DEFAULT false, confirmed_at timestamptz, marked boolean NOT NULL DEFAULT false,
- outcome varchar(12) CHECK(outcome IN ('CORRECT','WRONG','UNANSWERED','SELF_RATED')), self_assessment varchar(12) CHECK(self_assessment IN ('CORRECT','WRONG')),
+ outcome varchar(12) CHECK(outcome IN ('CORRECT','WRONG','UNANSWERED','SELF_RATED','READ')), self_assessment varchar(12) CHECK(self_assessment IN ('CORRECT','WRONG')),
  FOREIGN KEY(question_id,revision_id) REFERENCES question_revision(question_id,id), UNIQUE(session_id,position), UNIQUE(session_id,question_id), UNIQUE(id,revision_id)
 );
 CREATE INDEX practice_item_question_idx ON practice_item(question_id,session_id);
@@ -207,8 +207,8 @@ CREATE TABLE practice_result (
   result_source text NOT NULL DEFAULT 'CLIENT' CHECK (result_source='CLIENT'),
  id uuid PRIMARY KEY, session_id uuid NOT NULL UNIQUE REFERENCES practice_session(id), total_count integer NOT NULL CHECK(total_count>0),
  objective_count integer NOT NULL, answered_count integer NOT NULL, correct_count integer NOT NULL, wrong_count integer NOT NULL, unanswered_count integer NOT NULL,
- short_answer_count integer NOT NULL, duration_seconds integer NOT NULL CHECK(duration_seconds>=0), created_at timestamptz NOT NULL DEFAULT now(),
- CHECK(objective_count=correct_count+wrong_count+unanswered_count), CHECK(total_count=objective_count+short_answer_count),
+ short_answer_count integer NOT NULL, document_count integer NOT NULL DEFAULT 0 CHECK(document_count>=0), duration_seconds integer NOT NULL CHECK(duration_seconds>=0), created_at timestamptz NOT NULL DEFAULT now(),
+ CHECK(objective_count=correct_count+wrong_count+unanswered_count), CONSTRAINT practice_result_type_totals CHECK(total_count=objective_count+short_answer_count+document_count),
  CHECK(correct_count>=0 AND wrong_count>=0 AND unanswered_count>=0 AND short_answer_count>=0),
  CHECK(answered_count BETWEEN correct_count+wrong_count AND total_count-unanswered_count)
 );

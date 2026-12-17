@@ -1,3 +1,4 @@
+const { readMarker } = require('./markdown-document.js')
 const { DEFAULT_PRACTICE_TITLE, DEFAULT_TEST_DURATION_MINUTES, PRACTICE_MODES, formatTimer, getInitialPracticeViewData } = require('./practice-view-data.js')
 const { projectPractice, readingProgress, getQuestionView, getOverviewItems, getAnswerText, getCorrectAnswerText, getExplanation } = require('./practice-presentation.js')
 const { finish, filterResultItems, countResultItems, buildResultReviewPatch, RESULT_FILTERS, RESULT_FILTER_TEXT } = require('./practice-results.js')
@@ -10,6 +11,11 @@ const {
   createSessionId,
   deriveQuestionStates
 } = require('./practice-session-state.js')
+
+function inlineReference(blank) {
+  // 背题时读成一句完整的话，其他可接受写法仍在下方逐空列出。
+  return blank && blank.answers && blank.answers[0] || ''
+}
 
 // 导航副标题与练习模式共用同一套名称。
 const MODE_LABELS = {
@@ -71,6 +77,7 @@ class PracticeSession {
     this.state = Object.assign(getInitialPracticeViewData(), {
       mode,
       isViewMode,
+      review: !!normalizedOptions.review,
       isTestMode,
       isTimed: !isViewMode && (normalizedOptions.isTimed === undefined ? isTestMode || !!normalizedOptions.timeLimitSeconds : normalizedOptions.isTimed),
       feedback: normalizedOptions.feedback || (isTestMode ? 'AFTER_FINISH' : 'IMMEDIATE'),
@@ -88,6 +95,7 @@ class PracticeSession {
       practicePath: normalizedOptions.practicePath || (quiz && quiz.sharePath) || '/page/practice/index',
       questions: quiz ? quiz.questions : [],
       total: quiz ? quiz.questions.length : 0,
+      documentCount: quiz ? quiz.questions.filter(q => q.isDocument).length : 0,
       durationSeconds,
       timerSeconds: durationSeconds,
       timerText: formatTimer(durationSeconds),
@@ -187,6 +195,7 @@ class PracticeSession {
     const currentIndex = Math.min(Math.max(Number(saved.currentIndex) || 0, 0), total - 1)
 
     this.state.answers = answers
+    if (saved.status) this.state.sessionStatus = saved.status
     this.state.unansweredCount = this.getUnansweredIndexes(answers).length
 
     // 标记跟着会话回来：只认本卷里确实存在的题 id，
@@ -276,6 +285,9 @@ class PracticeSession {
     const questions = this.state.questions
     const firstQuestion = questions[0] || null
     const isViewMode = this.state.isViewMode
+    const isDocument = !!(firstQuestion && firstQuestion.isDocument)
+    const answers = isDocument && this.canRecordRead() ? [readMarker(firstQuestion.id)] : []
+    const reveal = isViewMode && !isDocument
 
     // 重练是新的一轮，计时从零开始
     this.resetStudyClock()
@@ -283,16 +295,16 @@ class PracticeSession {
     const patch = {
       currentIndex: 0,
       currentNumber: firstQuestion ? 1 : 0,
-      currentQuestion: this.getQuestionView(firstQuestion, [], isViewMode),
+      currentQuestion: this.getQuestionView(firstQuestion, [], reveal),
       selectedKeys: [],
       answerText: '',
-      blankInputs: Array.from({ length: firstQuestion && firstQuestion.blankCount || 0 }, (_, i) => ({ index: i, value: isViewMode ? (firstQuestion.blanks[i].answers || []).join(' / ') : '' })),
-      answers: [],
-      hasAnswered: false,
-      shouldRevealAnswer: isViewMode,
-      isCurrentAnswerCorrect: isViewMode,
-      currentCorrectAnswerText: isViewMode ? this.getCorrectAnswerText(firstQuestion) : '',
-      currentExplanation: isViewMode ? this.getExplanation(firstQuestion) : '',
+      blankInputs: Array.from({ length: firstQuestion && firstQuestion.blankCount || 0 }, (_, i) => ({ index: i, value: isViewMode ? inlineReference(firstQuestion.blanks[i]) : '' })),
+      answers,
+      hasAnswered: !!answers[0],
+      shouldRevealAnswer: reveal,
+      isCurrentAnswerCorrect: reveal,
+      currentCorrectAnswerText: reveal ? this.getCorrectAnswerText(firstQuestion) : '',
+      currentExplanation: reveal ? this.getExplanation(firstQuestion) : '',
       progressPercent: this.getProgressPercent(0),
       primaryActionText: this.getPrimaryActionText(0, false, []),
       isLastQuestion: questions.length <= 1,
@@ -308,15 +320,15 @@ class PracticeSession {
       markedCount: 0,
       showSubmitModal: false,
       showQuestionOverview: false,
-      unansweredCount: isViewMode ? 0 : questions.length,
-      overviewItems: this.getOverviewItems([], 0),
+      unansweredCount: isViewMode ? 0 : questions.length - answers.length,
+      overviewItems: this.getOverviewItems(answers, 0),
       timerSeconds: this.state.durationSeconds,
       timerText: formatTimer(this.state.durationSeconds),
       correctCount: 0,
       score: null,
       scoreText: '已完成',
       objectiveAccuracyText: '—',
-      answerLocked: isViewMode,
+      answerLocked: isViewMode || isDocument,
       pendingConfirmationCount: 0,
       wrongQuestionIds: [],
       wrongCount: 0,
@@ -375,11 +387,12 @@ class PracticeSession {
   }
 
   isAnswerLocked(question) {
-    return this.state.isViewMode || this.state.isCompleted || this.state.feedback === 'IMMEDIATE' && !question.isShortAnswer && this.state.hasAnswered
+    return question.isDocument || this.state.isViewMode || this.state.isCompleted || this.state.feedback === 'IMMEDIATE' && !question.isShortAnswer && this.state.hasAnswered
   }
 
   hasInput(question, answer) {
     if (!answer) return false
+    if (question.isDocument) return !!answer.confirmed
     if (question.isShortAnswer) return !!(answer.text || '').trim()
     if (question.isFillBlank) return (answer.blanks || []).some(value => value.trim())
     return (answer.selectedKeys || []).length > 0
@@ -389,6 +402,7 @@ class PracticeSession {
     this.state.answers = this.state.questions.map((question, index) => {
       const answer = this.state.answers[index]
       if (!this.hasInput(question, answer)) return null
+      if (question.isDocument) return answer
       let isCorrect = false
       if (question.isFillBlank) isCorrect = gradeBlanks(question, answer.blanks)
       else if (!question.isShortAnswer) {
@@ -541,13 +555,22 @@ class PracticeSession {
 
   finish() { return finish(this) }
 
+  canRecordRead() {
+    return !this.state.review && !this.state.isCompleted && this.state.sessionStatus !== SESSION_STATUS.SUBMITTED
+  }
+
   showQuestionAtIndex(index, extraData) {
     const question = this.state.questions[index]
+    if (question.isDocument && this.canRecordRead() && !this.state.answers[index]) {
+      this.state.answers = this.state.answers.slice()
+      this.state.answers[index] = readMarker(question.id)
+      this.state.unansweredCount = this.getUnansweredIndexes(this.state.answers).length
+    }
     const savedAnswer = this.state.answers[index] || null
     const selectedKeys = savedAnswer ? savedAnswer.selectedKeys || [] : []
     const hasAnswered = !!savedAnswer && savedAnswer.confirmed !== false
     // 模拟测试模式下不即时反馈，交卷后才统一公布答案
-    const shouldRevealAnswer = !this.state.reviewPending && (this.state.isViewMode || (hasAnswered && this.state.feedback === 'IMMEDIATE' && !question.isShortAnswer))
+    const shouldRevealAnswer = !question.isDocument && !this.state.reviewPending && (this.state.isViewMode || (hasAnswered && this.state.feedback === 'IMMEDIATE' && !question.isShortAnswer))
 
     return this.updateState(Object.assign({
       currentIndex: index,
@@ -555,13 +578,13 @@ class PracticeSession {
       currentQuestion: this.getQuestionView(question, selectedKeys, shouldRevealAnswer),
       selectedKeys,
       answerText: savedAnswer ? savedAnswer.text || '' : '',
-      blankInputs: Array.from({ length: question.blankCount || 0 }, (_, i) => ({ index: i, label: String.fromCharCode(9312 + i), value: this.state.isViewMode && !this.state.review ? ((question.blanks[i] || {}).answers || []).join(' / ') : savedAnswer && savedAnswer.blanks ? savedAnswer.blanks[i] || '' : '' })),
+      blankInputs: Array.from({ length: question.blankCount || 0 }, (_, i) => ({ index: i, label: String.fromCharCode(9312 + i), value: this.state.isViewMode && !this.state.review ? inlineReference(question.blanks[i]) : savedAnswer && savedAnswer.blanks ? savedAnswer.blanks[i] || '' : '' })),
       hasAnswered,
       canAssessCurrent: !!this.state.review && !this.state.awaitingResult && question.isShortAnswer && hasAnswered,
       currentSelfAssessment: savedAnswer && savedAnswer.selfAssessment || '',
-      answerLocked: this.state.isViewMode || this.state.isCompleted || (hasAnswered && this.state.feedback === 'IMMEDIATE' && !question.isShortAnswer),
+      answerLocked: !!question.isDocument || this.state.isViewMode || this.state.isCompleted || (hasAnswered && this.state.feedback === 'IMMEDIATE' && !question.isShortAnswer),
       shouldRevealAnswer,
-      isCurrentAnswerCorrect: this.state.isViewMode || (savedAnswer ? !!savedAnswer.isCorrect : false),
+      isCurrentAnswerCorrect: !question.isDocument && (this.state.isViewMode || !!(savedAnswer && savedAnswer.isCorrect)),
       currentCorrectAnswerText: shouldRevealAnswer ? this.getCorrectAnswerText(question) : '',
       currentExplanation: shouldRevealAnswer ? this.getExplanation(question) : '',
       progressPercent: this.getProgressPercent(index),
@@ -713,7 +736,7 @@ class PracticeSession {
     const isLast = index >= this.state.questions.length - 1
 
     if (this.state.isViewMode) {
-      return isLast ? '返回题库' : '下一题'
+      return isLast ? '返回题库' : this.state.documentCount === this.state.total ? '下一篇' : '下一题'
     }
 
     if (!hasAnswered) {
@@ -724,6 +747,7 @@ class PracticeSession {
       }
     }
 
+    if (this.state.documentCount === this.state.total) return isLast ? '完成阅读' : '下一篇'
     return isLast ? '交卷' : '下一题'
   }
 

@@ -5,9 +5,16 @@ function projectPractice(session) {
     const data = Object.assign({}, session.state)
     Object.assign(data, readingProgress(session))
     const question = session.getCurrentBaseQuestion()
+    if (data.documentCount) {
+      data.unreadCount = data.questions.filter((q, index) => q.isDocument && !session.hasInput(q, data.answers[index])).length
+    }
     data.primaryActionDisabled = !!(question && question.isMultiple && data.feedback === 'IMMEDIATE' && !data.isViewMode && !data.hasAnswered && !data.selectedKeys.length)
-    data.currentSelectedAnswerText = data.shouldRevealAnswer && data.hasAnswered
-      ? (question && question.isFillBlank ? (session.state.answers[data.currentIndex].blanks || []).join('；') : question && question.isShortAnswer ? data.answerText : data.selectedKeys.join('、')) : ''
+    data.currentSelectedAnswerText = ''
+    if (question && data.shouldRevealAnswer && data.hasAnswered) {
+      if (question.isFillBlank) data.currentSelectedAnswerText = (data.answers[data.currentIndex].blanks || []).join('；')
+      else if (question.isShortAnswer) data.currentSelectedAnswerText = data.answerText
+      else data.currentSelectedAnswerText = optionLabels(question, data.selectedKeys)
+    }
 
     /**
      * 结果页要显示「用时」。
@@ -58,7 +65,8 @@ function readingProgress(session) {
     })
 
     result.readingGroupAnsweredCount = result.readingGroupTotal - result.readingGroupUnansweredCount - (data.feedback === 'IMMEDIATE' ? result.readingGroupDraftCount : 0)
-    result.readingProgressDegrees = result.readingGroupTotal ? Math.round(result.readingGroupAnsweredCount / result.readingGroupTotal * 360) : 0
+    const progress = data.isViewMode ? result.readingGroupNumber : result.readingGroupAnsweredCount
+    result.readingProgressDegrees = result.readingGroupTotal ? Math.round(progress / result.readingGroupTotal * 360) : 0
     return result
 }
 
@@ -67,7 +75,7 @@ function getQuestionView(question, selectedKeys, revealAnswer) {
       return null
     }
 
-    return Object.assign({ contentFormat: question.contentFormat || 'PLAIN_TEXT', presentation: question.presentation || 'STANDARD', codeLanguage: question.codeLanguage || 'text', id: question.id, stem: question.stem, typeText: question.typeText, isShortAnswer: !!question.isShortAnswer, isMultiple: !!question.isMultiple, isFillBlank: !!question.isFillBlank, material: question.material || null, imagePaths: question.imagePaths || [], scoringPoints: revealAnswer ? question.scoringPoints || [] : [], assetIds: question.assetIds || [] }, {
+    return Object.assign({ isDocument: !!question.isDocument, revisionId: question.revisionId || '', contentFormat: question.isDocument ? 'DOCUMENT' : question.contentFormat || 'PLAIN_TEXT', presentation: question.presentation || 'STANDARD', codeLanguage: question.codeLanguage || 'text', id: question.id, stem: question.stem, typeText: question.typeText, isShortAnswer: !!question.isShortAnswer, isMultiple: !!question.isMultiple, isFillBlank: !!question.isFillBlank, material: question.material || null, imagePaths: question.imagePaths || [], scoringPoints: revealAnswer ? question.scoringPoints || [] : [], assetIds: question.assetIds || [] }, {
       options: question.options.map((option) => ({
         key: option.key,
         label: option.label,
@@ -81,6 +89,7 @@ function getQuestionView(question, selectedKeys, revealAnswer) {
   }
 
 function overviewGroup(question) {
+  if (question.isDocument) return 'Markdown 文档'
   if (question.material) return '阅读题'
   if (question.isShortAnswer) return '简答题'
   if (question.isFillBlank) return '填空题'
@@ -100,6 +109,7 @@ function getOverviewItems(session, answers, currentIndex) {
         index,
         answered: hasInput && answers[index].confirmed !== false,
         isDraft: hasInput && answers[index].confirmed === false,
+        isDocument: !!question.isDocument,
         isShortAnswer: !!question.isShortAnswer,
         isCorrect: answers[index] ? !!answers[index].isCorrect : false,
         selectedKeys: answers[index] ? answers[index].selectedKeys : [],
@@ -123,13 +133,20 @@ function getAnswerText(question, keys) {
       .join('  ')
   }
 
-function getCorrectAnswerText(question) {
-    if (!question) {
-      return ''
-    }
+// 答案摘要沿用选项的可见标号，判断题的存储值为 true / false。
+function optionLabels(question, keys) {
+  return keys.map(key => {
+    const option = question.options.find(item => item.key === key)
+    return (option && option.label) || key
+  }).join('、')
+}
 
-    return question.isFillBlank ? blankAnswerText(question) : question.isShortAnswer ? question.referenceAnswer : `正确答案 ${question.answerKeys.join('')}`
-  }
+function getCorrectAnswerText(question) {
+  if (!question) return ''
+  if (question.isFillBlank) return blankAnswerText(question)
+  if (question.isShortAnswer) return question.referenceAnswer
+  return optionLabels(question, question.answerKeys)
+}
 
 function getExplanation(question) {
     return question && question.explanation ? question.explanation : '本题暂无解析。'

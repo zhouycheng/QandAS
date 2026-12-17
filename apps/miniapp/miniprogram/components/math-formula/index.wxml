@@ -1,3 +1,4 @@
-<template name="formula"><image wx:if="{{src}}" style="{{style}}" mode="aspectFit" src="{{src}}" aria-label="{{tex}}" bindload="ready" binderror="failed" /><text wx:else>{{raw}}</text></template>
-<scroll-view wx:if="{{display}}" scroll-x class="display" data-no-swipe="true" catchtouchstart="noop"><template is="formula" data="{{src, style, tex, raw}}" /></scroll-view>
-<template wx:else is="formula" data="{{src, style, tex, raw}}" />
+<scroll-view wx:if="{{src}}" scroll-x enhanced bounces="{{false}}" class="{{display ? 'display' : 'inline-scroll'}}" style="{{display ? 'height:' + height + ';' : style}}" data-no-swipe="true" catchtouchend="noop">
+  <image style="{{style}}" mode="aspectFit" src="{{src}}" aria-label="{{tex}}" bindload="ready" binderror="failed" />
+</scroll-view>
+<text wx:else>{{raw}}</text>

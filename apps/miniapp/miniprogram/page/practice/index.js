@@ -1,4 +1,6 @@
+const { reviewPages, reviewPage } = require('../../models/practice-review.js')
 const { viewPatch } = require('../../models/view-patch.js')
+const { readingPreview } = require('../../utils/rich-content.js')
 const { swipeDirection } = require('../../utils/question-swipe.js')
 const { allocateHeights, viewportHeight, resetScroll, materialKey } = require('../../utils/practice-layout.js')
 const navigation = require('../../utils/navigation.js')
@@ -27,6 +29,10 @@ Page(withPageLifecycle({
     keyboardCompact: false,
     paneHeights: { material: 0, stem: 140, response: 220 },
     paneOverflow: {},
+    reviewPageIndex: 0,
+    reviewPageCount: 0,
+    reviewAnchor: '',
+    readingPreview: '',
     readingLayout: false,
     readingOpen: false,
     readingRatio: 0.65,
@@ -81,7 +87,7 @@ Page(withPageLifecycle({
   measurePanes() {
     if (this._pageUnloaded || this.pageVisible === false || this.data.isCompleted || !this.createSelectorQuery) return
     const question = this.data.currentQuestion
-    if (!question) return
+    if (!question || question.isDocument) return
     if (this.data.readingLayout) return this.measureReadingPanes()
     if (!this.data.fixedLayout) return this.measureFlowPanes()
     const query = this.createSelectorQuery()
@@ -96,7 +102,7 @@ Page(withPageLifecycle({
       const [content, fixed, panes] = results
       const gap = parseFloat(content['row-gap']) || 0
       const material = !!question.material && !this.data.readingLayout && !this.keyboardVisible
-      const response = !question.isFillBlank
+      const response = !question.isFillBlank && !question.isDocument
       const moduleCount = 3 + Number(response) - Number(!!this.data.keyboardCompact)
       const fixedHeight = (fixed || []).reduce((sum, rect) => sum + rect.height, 0)
       const height = content.height - fixedHeight - (parseFloat(content['padding-top']) || 0) - (parseFloat(content['padding-bottom']) || 0) - gap * (moduleCount - 1 + Number(material))
@@ -106,7 +112,6 @@ Page(withPageLifecycle({
       }
       const contentHeights = {}
       ;(panes || []).forEach(rect => { contentHeights[rect.dataset.pane] = rect.height })
-      if (question.isShortAnswer) contentHeights.response = Infinity
       const layout = allocateHeights({ height, material, response, contentHeights, keyboard: !!this.keyboardVisible, stemPercent: this.data.preferences.practiceStemPercent })
       const patch = viewPatch(this.data, { paneHeights: layout.heights, paneOverflow: layout.overflow })
       const body = results[3]
@@ -128,7 +133,7 @@ Page(withPageLifecycle({
   measureFlowPanes() {
     const version = this.measureVersion, index = this.data.currentIndex
     const query = this.createSelectorQuery()
-    ;['.pra-flow-scroll', '.module-stem .pra-stem', '.module-response textarea'].forEach(selector => query.select(selector).boundingClientRect())
+    ;['.pra-flow-scroll', '.module-stem .pra-stem', '.module-response .pra-answer-input'].forEach(selector => query.select(selector).boundingClientRect())
     query.exec(rects => {
       if (this._pageUnloaded || this.pageVisible === false || version !== this.measureVersion || index !== this.data.currentIndex || !rects || !rects[0]) return
       const [viewport, stem, input] = rects
@@ -193,6 +198,8 @@ Page(withPageLifecycle({
 
   revealFocusedBlank() {
     if (!this.keyboardVisible || !this.answerFocused) return
+    // 切换空位时先收到聚焦事件，再收到位置。等待实测值，避免按简答框的位置跳到题首。
+    if (this.data.currentQuestion && this.data.currentQuestion.isFillBlank && !this.focusedBlank) return
     if (this.data.readingLayout) {
       const current = this.readingQuestionPosition || 0
       const visible = this.data.readingGeometry.height
@@ -356,7 +363,8 @@ Page(withPageLifecycle({
   ignoreSwipe() { this.swipeStart = null },
   onAnswerFocus(event) {
     this.answerFocused = true
-    if (event && event.detail && event.detail.offsetTop !== undefined) this.focusedBlank = { top: event.detail.offsetTop, height: event.detail.height }
+    const detail = event && event.detail
+    this.focusedBlank = detail && detail.offsetTop !== undefined ? { top: detail.offsetTop, height: detail.height } : null
     this.ignoreSwipe()
     this.revealFocusedBlank()
   },
@@ -380,34 +388,53 @@ Page(withPageLifecycle({
   cancelReadingDrag() {
     this.setData({ readingDragging: false, readingVersion: this.data.readingVersion + 1 })
   },
+  // 收起小题会缩短文末留白，微信会将末段的 scrollTop 钳到新的上限。
+  // 记录用户最后读到的位置，主动滚动原文后以新位置为准。
+  followReadingScroll() { this.readingAnchor = null },
+  holdReadingPosition() {
+    if (this.readingAnchor == null) this.readingAnchor = this.panePositions && this.panePositions.material || 0
+  },
+  restoreReadingPosition() {
+    if (!this.data.readingOpen || this.keyboardVisible || this.data.readingDragging || this.readingAnchor == null || this.pageVisible === false || this._pageUnloaded) return
+    const top = this.readingAnchor
+    this.setData({ 'paneScroll.material': this.data.paneScroll.material === top ? top + 0.01 : top })
+  },
   rememberReadingMaterial() {
     const key = materialKey(this.data.currentQuestion)
     if (!key) return
     if (!this.readingMaterials) this.readingMaterials = new Map()
-    this.readingMaterials.set(key, { open: this.data.readingOpen, ratio: this.data.readingRatio, scroll: this.panePositions && this.panePositions.material || 0 })
+    this.readingMaterials.set(key, { open: this.data.readingOpen, ratio: this.data.readingRatio, split: this.readingSplit, anchor: this.readingAnchor, scroll: this.panePositions && this.panePositions.material || 0 })
   },
   setReadingOpen(open) {
     if (!this.data.readingLayout || this.keyboardVisible || this.data.readingSuspended || this.data.editingLocked) return
     this.clearAutoAdvance()
     this.ignoreSwipe()
+    this.holdReadingPosition()
     this.setData({ readingOpen: open, readingDragging: false, readingVersion: this.data.readingVersion + 1 })
   },
   openReading() { this.setReadingOpen(true) },
   closeReading() { this.setReadingOpen(false) },
   toggleReadingHeight() {
-    if (!this.data.readingOpen || this.keyboardVisible) return
+    if (!this.data.readingOpen || this.keyboardVisible || this.data.readingSuspended || this.data.editingLocked) return
     this.clearAutoAdvance()
-    this.setData({ readingRatio: this.data.readingRatio > 0.75 ? 0.65 : 0.9, readingDragging: false, readingVersion: this.data.readingVersion + 1 })
+    this.holdReadingPosition()
+    const expanded = this.data.readingRatio >= 0.9
+    if (!expanded) this.readingSplit = this.data.readingRatio
+    this.setData({ readingRatio: expanded ? this.readingSplit || 0.65 : 0.9, readingDragging: false, readingVersion: this.data.readingVersion + 1 }, () => this.scheduleMeasure())
   },
   onReadingHandleStart({ version }) {
     if (version !== this.data.readingVersion || this.pageVisible === false || this._pageUnloaded) return
     this.ignoreSwipe()
     this.clearAutoAdvance()
+    this.holdReadingPosition()
     this.setData({ readingDragging: true })
   },
-  onReadingHandleEnd({ ratio, version }) {
+  onReadingHandleEnd({ ratio, version, tapped }) {
     if (version !== this.data.readingVersion || this.pageVisible === false || this._pageUnloaded || !Number.isFinite(ratio)) return
-    this.setData({ readingRatio: Math.max(0.35, Math.min(0.9, ratio)), readingDragging: false })
+    if (tapped) return this.toggleReadingHeight()
+    const height = ratio >= 0.9 - Number.EPSILON ? 0.9 : Math.max(0.35, ratio)
+    if (height < 0.9) this.readingSplit = height
+    this.setData({ readingRatio: height, readingDragging: false }, () => { this.restoreReadingPosition(); this.scheduleMeasure() })
   },
   canSwipe() {
     return !!this.data.preferences.swipeEnabled && !this.data.isCompleted && !this.data.editingLocked && !this.data.waitingForSync && !this.data.showSubmitModal && !this.data.showQuestionOverview && !this.data.editLayout && !this.data.submitting && !this.answerFocused && !this.keyboardVisible && !this.textSelectionActive && !this.data.readingDragging
@@ -661,6 +688,30 @@ Page(withPageLifecycle({
     } catch (error) { this.showSaveError(error); return false }
   },
 
+  changeReviewPage(event) {
+    if (!this.data.isCompleted || !this.reviewPages) return
+    const index = this.data.reviewPageIndex + Number(event.currentTarget.dataset.step)
+    this.setData({ ...reviewPage(this.reviewPages, index), reviewAnchor: 'review-list' }, () => {
+      if (!this._pageUnloaded) this.setData({ reviewAnchor: '' })
+    })
+  },
+
+  projectReview(patch) {
+    delete patch.answers
+    delete patch.resultItems
+    if (patch.overviewItems) patch.overviewItems = patch.overviewItems.map(({ selectedKeys, ...item }) => item)
+    if (patch.isCompleted) {
+      Object.assign(patch, { currentQuestion: null, answerText: '', blankInputs: [], currentCorrectAnswerText: '', currentSelectedAnswerText: '', currentExplanation: '' })
+    }
+    if (!patch.filteredResultItems) return
+    const reset = ['sessionId', 'resultFilter', 'resultKeyword'].some(key => patch[key] !== undefined && patch[key] !== this.data[key])
+    if (this.reviewSource !== patch.filteredResultItems) {
+      this.reviewSource = patch.filteredResultItems
+      this.reviewPages = reviewPages(this.reviewSource)
+    }
+    Object.assign(patch, reviewPage(this.reviewPages, reset ? 0 : this.data.reviewPageIndex))
+  },
+
   applyViewModelResult(result, busyKey) {
     if (!result) {
       return
@@ -682,6 +733,7 @@ Page(withPageLifecycle({
     if (result.data) {
       if (this.pageVisible !== false && this.viewModel && this.viewModel.online) this.viewModel.online.activeId = (this.viewModel.session && this.viewModel.session.meta.sessionId) || ''
       const patch = Object.assign({}, result.data)
+      this.projectReview(patch)
 
       // 原生输入在聚焦时保有光标；计时和同步更新不回写当前输入值。
       if (this.answerFocused && (patch.currentIndex === undefined || patch.currentIndex === this.lastQuestionIndex) && !patch.isCompleted) {
@@ -690,10 +742,18 @@ Page(withPageLifecycle({
       }
 
       const sessionChanged = patch.sessionId !== undefined && patch.sessionId !== this.data.sessionId
-      const questionChanged = patch.currentIndex !== undefined && (patch.currentIndex !== this.lastQuestionIndex || sessionChanged)
+      const questionChanged = patch.currentIndex !== undefined && (patch.currentIndex !== this.lastQuestionIndex || sessionChanged || (this.data.isCompleted && patch.isCompleted === false))
       if (questionChanged) {
         this.rememberReadingMaterial()
         if (sessionChanged) this.readingMaterials = new Map()
+        if (sessionChanged || !this.documentPositions) this.documentPositions = new Map()
+        const previous = this.data.currentQuestion
+        if (!sessionChanged && previous && previous.isDocument) {
+          const reader = this.selectComponent && this.selectComponent('#document-reader')
+          if (reader) this.documentPositions.set(previous.revisionId || previous.id, reader.getBookmark())
+        }
+        const doc = patch.currentQuestion
+        patch.documentBookmark = doc && doc.isDocument ? this.documentPositions.get(doc.revisionId || doc.id) || null : null
         this.lastQuestionIndex = patch.currentIndex
         this.clearAutoAdvance()
         this.textSelectionActive = false
@@ -703,10 +763,13 @@ Page(withPageLifecycle({
         patch.analysisSheetOpen = false
         patch.analysisSheetOffset = -this.data.analysisSheetHeight
         patch.readingLayout = !!(patch.currentQuestion && patch.currentQuestion.material)
+        patch.readingPreview = patch.readingLayout ? readingPreview(patch.currentQuestion) : ''
         const key = materialKey(patch.currentQuestion)
         const saved = this.readingMaterials && this.readingMaterials.get(key)
         patch.readingOpen = saved ? saved.open : false
         patch.readingRatio = saved ? saved.ratio : 0.65
+        this.readingSplit = saved && saved.split || 0.65
+        this.readingAnchor = saved && saved.anchor
         patch.flowScrollTop = this.data.flowScrollTop === 0 ? 0.01 : 0
         this.flowPosition = 0
         patch.readingVersion = this.data.readingVersion + 1
@@ -745,7 +808,21 @@ Page(withPageLifecycle({
       if (patch.editingLocked || patch.isCompleted || patch.showQuestionOverview || patch.showSubmitModal) this.clearAutoAdvance()
       const layoutChanged = ['currentQuestion', 'currentIndex', 'shouldRevealAnswer', 'loadingPractice', 'preferences', 'trialNotice', 'isCompleted'].some(key => patch[key] !== undefined)
       if (patch.analysisSheetOpen !== undefined && patch.analysisSheetOpen !== this.data.analysisSheetOpen) patch.analysisSheetVersion = this.data.analysisSheetVersion + 1
-      this.setData(viewPatch(this.data, patch), () => { runEffects(); if (layoutChanged) this.scheduleMeasure() })
+      const changes = viewPatch(this.data, patch)
+      // 单题的多选答案或填空参考可占 700 KiB 以上，需和千题答题卡分开发送。
+      if ((changes.overviewItems || next.isCompleted) && JSON.stringify(changes).length > 300000) {
+        for (const field of ['overviewItems', 'filteredResultItems']) {
+          const group = {}
+          for (const key of Object.keys(changes)) {
+            if (key === field || key.startsWith(field + '[')) {
+              group[key] = changes[key]
+              delete changes[key]
+            }
+          }
+          if (Object.keys(group).length) this.setData(group)
+        }
+      }
+      this.setData(changes, () => { runEffects(); if (layoutChanged) this.scheduleMeasure() })
       return
     }
 

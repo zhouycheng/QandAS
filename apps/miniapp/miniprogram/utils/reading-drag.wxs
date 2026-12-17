@@ -7,7 +7,7 @@ function state(ins) {
 function clamp(s, value) { return Math.max(s.height * 0.35, Math.min(s.height * 0.9, value)); }
 function paint(s, animate) {
   s.sheet.setStyle({ height: s.height + 'px', transition: animate ? 'transform ' + DURATION : 'none', transform: 'translate3d(0,' + (s.height - s.visible) + 'px,0)' });
-  s.material.setStyle({ height: Math.max(0, s.height - s.visible) + 'px', transition: animate ? 'height ' + DURATION : 'none' });
+  s.tail.setStyle({ height: s.visible ? s.visible + 'px' : 'var(--reading-preview-height)', transition: animate ? 'height ' + DURATION : 'none' });
   s.body.setStyle({ height: Math.max(0, s.visible - (s.keyboard ? 0 : s.heading)) + 'px', transition: animate ? 'height ' + DURATION : 'none' });
 }
 function sync(value, old, ins) {
@@ -16,9 +16,9 @@ function sync(value, old, ins) {
   // A gesture acknowledgement must not interrupt a newer drag in the view layer.
   if (old && s.version === value.version && s.height === g.height && s.heading === g.heading && s.enabled === value.enabled && s.keyboard === value.keyboard) return;
   s.sheet = ins.selectComponent('.reading-panel');
-  s.material = ins.selectComponent('.reading-material');
+  s.tail = ins.selectComponent('.reading-tail');
   s.body = ins.selectComponent('.reading-question');
-  if (!s.sheet || !s.material || !s.body || !g.height) return;
+  if (!s.sheet || !s.tail || !s.body || !g.height) return;
   var animate = old && s.height === g.height && s.keyboard === value.keyboard && s.enabled && value.enabled;
   s.ignoreTap = !!s.touch || s.ignoreTap;
   s.touch = null;
@@ -58,11 +58,11 @@ function move(event, ins) {
   paint(s, false);
   return false;
 }
-function finish(s, ins, visible) {
+function finish(s, ins, visible, tapped) {
   s.touch = null;
   s.visible = visible;
   paint(s, false);
-  ins.callMethod('onReadingHandleEnd', { ratio: visible / s.height, version: s.version });
+  ins.callMethod('onReadingHandleEnd', { ratio: visible / s.height, version: s.version, tapped: !!tapped });
   return false;
 }
 function end(event, ins) {
@@ -70,8 +70,9 @@ function end(event, ins) {
   if (!s.touch) return false;
   if (event.changedTouches.length > 1) return cancel(event, ins);
   if (event.changedTouches.length) move({ touches: event.changedTouches }, ins);
-  s.ignoreTap = s.moved;
-  return finish(s, ins, s.moved ? s.visible : s.touch.original);
+  // catchtouchstart can suppress tap on WeChat. Resolve a stationary touch once at touchend.
+  s.ignoreTap = true;
+  return finish(s, ins, s.moved ? s.visible : s.touch.original, !s.moved);
 }
 function cancel(event, ins) {
   var s = state(ins);

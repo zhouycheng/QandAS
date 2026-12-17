@@ -121,7 +121,9 @@ class ExcelService(private val jdbc: JdbcTemplate,private val json: ObjectMapper
         val node=q.deepCopy<ObjectNode>();listOf("id","systemId","provenance","parent").forEach { node.remove(it) }
         node.put("questionBankId",bank.toString())
         q.path("chapterId").asText().takeIf { it.isNotBlank() }?.let { node.put("chapterId",(chapters[it] ?: id(it)).toString()) }
-        node.set<JsonNode>("assetIds",json.valueToTree(q.path("assetIds").map { assets[it.asText()] ?: id(it.asText()) }))
+        val imageIds=q.path("assetIds").associate { it.asText() to (assets[it.asText()] ?: id(it.asText())) }
+        InlineImages.mapFields(node) { key -> imageIds[key]?.toString() ?: error("正文图片未在附件表关联：$key") }
+        node.set<JsonNode>("assetIds",json.valueToTree(q.path("assetIds").map { imageIds.getValue(it.asText()) }))
         if(real) node.set<JsonNode>("subQuestions",json.valueToTree(q.path("subQuestions").map { c ->
             val child=json.valueToTree<ObjectNode>(question(doc,c,bank,chapters,assets,false));child.remove(listOf("questionBankId","chapterId","status","expectedVersion","passage","subQuestions"));child.put("id",id("${doc.path("fileId").asText()}:$bank:${c.path("id").asText()}").toString());child
         })) else node.set<JsonNode>("subQuestions",json.valueToTree(q.path("subQuestions").map { c ->

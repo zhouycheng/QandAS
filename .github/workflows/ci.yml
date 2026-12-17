@@ -56,12 +56,19 @@ jobs:
           npm --prefix packages/content-format test
           pnpm --dir apps/admin test
           pnpm --dir apps/admin build
+      - name: Verify student web app
+        if: inputs.scope != 'backend'
+        run: |
+          pnpm --dir apps/web install --frozen-lockfile
+          pnpm --dir apps/web test
+          pnpm --dir apps/web build
       - name: Verify MCP
         run: |
           pnpm --dir apps/mcp install --frozen-lockfile
           pnpm --dir apps/mcp test
       - name: Verify mini program logic
         if: inputs.scope != 'backend' && inputs.scope != 'frontend'
+        shell: bash
         run: |
           npm --prefix apps/miniapp ci
           npm --prefix apps/miniapp test | tee "$RUNNER_TEMP/miniapp.log"

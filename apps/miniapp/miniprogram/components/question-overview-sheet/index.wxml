@@ -18,17 +18,17 @@
       </view>
       <view class="stat-item">
         <view class="status-swatch swatch-pending" aria-hidden="true"></view>
-        <text class="stat-label">未答</text>
+        <text class="stat-label">{{documentCount === total ? '未读' : (documentCount ? '未完成' : '未答')}}</text>
         <text class="stat-count">{{unansweredCount}}</text>
       </view>
-      <view class="stat-item">
+      <view class="stat-item" wx:if="{{documentCount !== total}}">
         <view class="status-swatch swatch-draft" aria-hidden="true"></view>
         <text class="stat-label">草稿</text>
         <text class="stat-count">{{draftCount}}</text>
       </view>
       <view class="stat-item">
         <view class="status-swatch swatch-answered" aria-hidden="true"></view>
-        <text class="stat-label">已答</text>
+        <text class="stat-label">{{documentCount === total ? '已读' : (documentCount ? '已完成' : '已答')}}</text>
         <text class="stat-count">{{answeredCount}}</text>
       </view>
       <view class="stat-item stat-marked">
@@ -65,7 +65,7 @@
          ② 全答完且有标记 → 继续答题 / 含标记，前往查看，确认结束另起一行（红描边）
          ③ 全答完无标记 → 继续答题 / 确认结束（橙实心，交卷成了唯一主操作） -->
     <view class="panel-actions">
-      <view class="panel-row" wx:if="{{unansweredCount > 0}}">
+      <view class="panel-row" wx:if="{{!canSubmit || unansweredCount > 0}}">
         <button
           class="q-button q-button--danger panel-btn"
           wx:if="{{canSubmit}}"
@@ -80,7 +80,7 @@
           hover-class="q-button-hover"
           hover-start-time="0"
           hover-stay-time="80"
-        >继续答题</button>
+        >{{documentCount === total ? '继续阅读' : '继续答题'}}</button>
       </view>
 
       <block wx:else>
@@ -91,7 +91,7 @@
             hover-class="q-button-hover"
             hover-start-time="0"
             hover-stay-time="80"
-          >继续答题</button>
+          >{{documentCount === total ? '继续阅读' : '继续答题'}}</button>
           <button
             class="q-button q-button--primary panel-btn"
             wx:if="{{markedCount > 0}}"

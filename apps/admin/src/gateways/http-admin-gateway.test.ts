@@ -138,10 +138,15 @@ describe('HTTP 管理合同', () => {
     }
     expect(removeItem).not.toHaveBeenCalled()
   })
-  it('六类题型与阅读小题使用同一传输，判断答案为布尔值', () => {
+  it('七类题型与阅读小题使用同一传输，判断答案为布尔值', () => {
     for (const example of Object.values(questionImportExamples)) {
       const wire = questionToWire(example)
       if (example.type === 'TRUE_FALSE') { expect(wire.correctValue).toBe(true); expect(wire.correctAnswer).toEqual([]) }
+      if (example.type === 'MARKDOWN') {
+        expect(wire).toMatchObject({ stem: example.stem, contentFormat: 'MARKDOWN', options: [], correctAnswer: [], explanation: '' })
+        expect(wire).not.toHaveProperty('referenceAnswer')
+        expect(wire).not.toHaveProperty('correctValue')
+      }
       if (example.type === 'READING') expect((wire.subQuestions as { id: string }[]).every(row => /^[0-9a-f-]{36}$/.test(row.id))).toBe(true)
       const restored = questionFromWire(wire as unknown as typeof example)
       expect(restored.type).toBe(example.type)

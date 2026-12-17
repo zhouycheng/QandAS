@@ -7,6 +7,11 @@ import type { QuestionContent } from '../../types/admin'
 import { inlineImageIds } from '@qanda/content-format'
 
 export function QuestionContentView({ question, stage = 'review' }: { question: QuestionContent; stage?: 'answer' | 'feedback' | 'review' }) {
+  if (question.type === 'MARKDOWN') {
+    return <article className="markdown-document">
+      <RichContent text={question.stem} format="DOCUMENT" assetIds={question.assetIds} />
+    </article>
+  }
   const reveal = stage === 'review' || (stage === 'feedback' && question.type !== 'SHORT_ANSWER')
   const body = (text?: string) => <RichContent text={text || ''} format={question.contentFormat || 'PLAIN_TEXT'} assetIds={question.assetIds} />
   const inline = inlineImageIds([question.stem, question.passage, question.explanation, question.referenceAnswer, ...(question.scoringPoints || []), ...question.options.map(o => o.content)], question.contentFormat)

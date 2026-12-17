@@ -1,6 +1,6 @@
 export type ContentStatus = 'ACTIVE' | 'INACTIVE'
 export type AtomicQuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'FILL_BLANK' | 'SHORT_ANSWER'
-export type QuestionType = AtomicQuestionType | 'READING'
+export type QuestionType = AtomicQuestionType | 'READING' | 'MARKDOWN'
 export type BankPublicationStatus = 'DRAFT' | 'PUBLISHED' | 'UNPUBLISHED' | 'ARCHIVED'
 export interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
 export interface PageQuery { page?: number; pageSize?: number }

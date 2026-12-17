@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const { createRequire } = require('node:module')
+const { compileFunction } = require('node:vm')
 const filters = require('../miniprogram/repositories/catalog-filters.js')
 const api = require('../miniprogram/repositories/api-transport.js')
 const auth = require('../miniprogram/repositories/auth-repository.js')
@@ -13,7 +15,11 @@ async function main() {
   global.App = value => { appDefinition = value }
   global.Page = value => { bankDefinition = value }
   global.wx = { showToast() {}, switchTab(input) { target = input.url; input.success && input.success({}); input.complete && input.complete({}) } }
-  require('../miniprogram/app.js')
+  // 导航测试不依赖微信构建时生成的本机接口地址。
+  const filename = require.resolve('../miniprogram/app.js')
+  const load = createRequire(filename)
+  const startApp = compileFunction(fs.readFileSync(filename, 'utf8'), ['require'], { filename })
+  startApp(name => name === './runtime.local.js' ? { apiBaseUrl: '' } : load(name))
   const app = Object.assign({}, appDefinition, { globalData: structuredClone(appDefinition.globalData) })
   global.getApp = () => app
   require('../miniprogram/page/bank-detail/index.js')

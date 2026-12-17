@@ -141,7 +141,7 @@ class PracticeService(private val rows: PracticeSessionMapper,private val result
         return items.zip(full).map { (item,question) ->
             val revision = question.copy(chapterId=item.issuedChapterId, status=item.issuedStatus, version=item.issuedVersion)
             val reveal=session.status=="SUBMITTED" || configuration.mode=="view" || session.feedback=="IMMEDIATE" && item.confirmed && revision.type!="SHORT_ANSWER"
-            PracticeItemView(item.id!!,item.position,if(reveal) revision else display(revision),answer(item,choices[item.id].orEmpty().map { it.optionKey }),item.confirmed,item.marked,item.outcome.takeIf { reveal },item.selfAssessment.takeIf { reveal })
+            PracticeItemView(item.id!!,item.position,if(reveal) revision else display(revision),answer(item,choices[item.id].orEmpty().map { it.optionKey }),item.confirmed,item.marked,item.outcome.takeIf { reveal || revision.type=="MARKDOWN" },item.selfAssessment.takeIf { reveal })
         }
     }
     private fun writerView(row: PracticeSession,deviceId: UUID?): WriterView = WriterView(

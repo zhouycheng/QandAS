@@ -556,6 +556,7 @@
 }
 
 .notice-body {
+  --content-font: var(--font-family);
   display: block;
   margin-top: 4px;
   font-size: var(--font-secondary);
