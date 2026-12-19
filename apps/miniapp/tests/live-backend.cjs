@@ -172,6 +172,12 @@ async function main() {
   assert.equal(completed.localResult.objective.wrong, 0)
   assert.equal(completed.localResult.shortAnswer.rated, 1)
   assert.equal(runtime.queue.get(completed.id).sequence, runtime.queue.get(completed.id).acknowledgedSequence)
+  // The background assessment acknowledgement invalidates in-flight learning reads.
+  const assessmentDeadline = Date.now() + 45000
+  while (Object.keys(runtime.get(completed.id).assessmentCommands || {}).length) {
+    assert(Date.now() < assessmentDeadline, '简答自评未按时同步到云端')
+    await new Promise(resolve => setTimeout(resolve, 200))
+  }
   remote.invalidateLearning()
   await Promise.all([remote.refresh(storage, 'home'), remote.refresh(storage, 'recent')])
   const recent = remote.getRecent(storage)
